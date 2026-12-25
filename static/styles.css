@@ -1072,3 +1072,77 @@ th {
 .security-alert-title {
   color: var(--state-error);
 }
+
+/* Municipal Analytics & Inline Officer Camera */
+.analytics-scope-bar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-left: 4px solid var(--accent-primary);
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.analytics-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+@media (min-width: 900px) {
+  .analytics-kpi-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.bar-fill-success {
+  background: var(--state-success);
+}
+
+.bar-fill-warning {
+  background: #d97706;
+}
+
+.bar-fill-error {
+  background: var(--state-error);
+}
+
+.analytics-mini-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-default);
+  font-size: 13px;
+}
+
+.analytics-mini-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.inline-cam-box {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inline-cam-media {
+  width: 100%;
+  max-height: 160px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background: var(--text-primary);
+  object-fit: cover;
+}

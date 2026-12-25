@@ -7,6 +7,8 @@
   let allQueueItems = [];
   let lastStats = null;
   let activeTab = "queue";
+  let analyticsScopeMode = "auto";
+  let activeInlineStream = null;
 
   function showSecurityAlert(message) {
     const modal = document.getElementById("security-alert-modal");
@@ -91,16 +93,35 @@
 
     const isSuper = currentUser.role === "Super Admin";
     const isAdmin = isSuper || currentUser.role === "Municipal Corporation Admin";
+    const isVerifier = currentUser.role === "Field Verifier";
     document.querySelectorAll("[data-super='true']").forEach(function (el) {
       el.hidden = !isSuper;
     });
     document.querySelectorAll("[data-admin='true']").forEach(function (el) {
       el.hidden = !isAdmin;
     });
+    document.querySelectorAll("[data-non-verifier='true']").forEach(function (el) {
+      el.hidden = isVerifier;
+    });
     document.querySelectorAll("[data-super-opt='true']").forEach(function (el) {
       el.hidden = !isSuper;
       el.disabled = !isSuper;
     });
+
+    const deptBadge = document.getElementById("officer-dept-badge");
+    if (deptBadge) {
+      if (currentUser.role === "Department Officer" && currentUser.department_id) {
+        const match = departments.find(function (d) {
+          return Number(d.id) === Number(currentUser.department_id);
+        });
+        deptBadge.textContent = i18n.t("officer_dept_badge", {
+          dept: match ? match.name : "#" + currentUser.department_id,
+        });
+        deptBadge.hidden = false;
+      } else {
+        deptBadge.hidden = true;
+      }
+    }
   }
 
   async function loadDepartments() {
@@ -136,6 +157,7 @@
         });
       }
       renderDepartmentsCards();
+      updateViewForAuth();
     }
   }
 
@@ -192,7 +214,7 @@
     if (isSuper && activeTab === "backups") await loadBackups();
   }
 
-  function renderBars(containerId, countsMap, total) {
+  function renderBars(containerId, countsMap, total, labelFn, fillClassFn) {
     const el = document.getElementById(containerId);
     if (!el) return;
     el.textContent = "";
@@ -202,7 +224,8 @@
       return;
     }
     entries.forEach(function (pair) {
-      const label = containerId === "analytics-category" ? i18n.categoryLabel(pair[0]) : pair[0];
+      const key = pair[0];
+      const label = labelFn ? labelFn(key) : key;
       const count = Number(pair[1]);
       const pct = total > 0 ? Math.round((count / total) * 100) : 0;
 
@@ -223,7 +246,8 @@
       const track = document.createElement("div");
       track.className = "bar-track";
       const fill = document.createElement("div");
-      fill.className = "bar-fill";
+      const extraClass = fillClassFn ? fillClassFn(key) : "";
+      fill.className = "bar-fill" + (extraClass ? " " + extraClass : "");
       fill.style.width = pct + "%";
       track.appendChild(fill);
 
@@ -233,22 +257,45 @@
     });
   }
 
-  async function loadStats() {
-    const res = await apiJson("/api/admin/stats");
-    if (!res.ok) return;
-    const s = res.payload.data;
-    lastStats = s;
+  function renderAnalyticsDashboard(stats) {
+    const useScoped = Boolean(stats.scoped && analyticsScopeMode !== "citywide");
+    const view = useScoped ? stats.scoped : stats;
+
+    const scopeLabel = document.getElementById("analytics-scope-label");
+    const scopeSub = document.getElementById("analytics-scope-sub");
+    const scopeToggle = document.getElementById("analytics-scope-toggle");
+    if (scopeLabel && scopeSub && scopeToggle) {
+      if (useScoped) {
+        scopeLabel.textContent = i18n.t("analytics_scope_department", {
+          dept: stats.scoped.department_name,
+        });
+        scopeSub.textContent =
+          i18n.t("stat_total") + ": " + view.total + " · " + i18n.t("analytics_scope_citywide") + ": " + stats.total;
+        scopeToggle.textContent = i18n.t("analytics_toggle_citywide");
+        scopeToggle.hidden = false;
+      } else {
+        scopeLabel.textContent = i18n.t("analytics_scope_citywide");
+        scopeSub.textContent =
+          i18n.t("stat_total") + ": " + view.total + " · " + i18n.t("stat_closed") + ": " + view.closed;
+        if (stats.scoped) {
+          scopeToggle.textContent = i18n.t("analytics_toggle_dept");
+          scopeToggle.hidden = false;
+        } else {
+          scopeToggle.hidden = true;
+        }
+      }
+    }
+
     const grid = document.getElementById("stats-grid");
     grid.textContent = "";
-
     [
-      ["stat_total", s.total, ""],
-      ["stat_open", s.open, "stat-card-accent"],
-      ["stat_assigned", s.assigned, ""],
-      ["stat_awaiting", s.awaiting_verification, "stat-card-accent"],
-      ["stat_closed", s.closed, "stat-card-success"],
-      ["stat_overdue", s.overdue || 0, "stat-card-error"],
-      ["stat_flagged", s.flagged_reports, "stat-card-error"],
+      ["stat_total", view.total, ""],
+      ["stat_open", view.open, "stat-card-accent"],
+      ["stat_assigned", view.assigned, ""],
+      ["stat_awaiting", view.awaiting_verification, "stat-card-accent"],
+      ["stat_closed", view.closed, "stat-card-success"],
+      ["stat_overdue", view.overdue || 0, "stat-card-error"],
+      ["stat_flagged", view.flagged_reports || 0, "stat-card-error"],
     ].forEach(function (triple) {
       const card = document.createElement("div");
       card.className = "stat-card" + (triple[2] ? " " + triple[2] : "");
@@ -263,8 +310,188 @@
       grid.appendChild(card);
     });
 
-    renderBars("analytics-category", s.by_category, s.total);
-    renderBars("analytics-department", s.by_department, s.total);
+    const kpiGrid = document.getElementById("analytics-kpi-grid");
+    if (kpiGrid) {
+      kpiGrid.textContent = "";
+      const acceptedVer = stats.accepted_verifications || 0;
+      const rejectedVer = stats.rejected_verifications || 0;
+      [
+        {
+          label: i18n.t("kpi_resolution_rate"),
+          value: String(view.resolution_rate_pct || 0) + "%",
+          sub: (view.closed || 0) + " / " + (view.total || 0) + " " + i18n.t("stat_closed"),
+          cls: "stat-card-success",
+        },
+        {
+          label: i18n.t("kpi_avg_honk"),
+          value: String(view.avg_honk_level || 0),
+          sub: i18n.t("kpi_reopens") + ": " + (view.total_reopens || 0),
+          cls: "stat-card-accent",
+        },
+        {
+          label: i18n.t("kpi_verifications"),
+          value: String(acceptedVer + rejectedVer),
+          sub: i18n.t("accepted_label") + ": " + acceptedVer + " · " + i18n.t("rejected_label") + ": " + rejectedVer,
+          cls: "",
+        },
+        {
+          label: i18n.t("stat_overdue") + " & " + i18n.t("stat_flagged"),
+          value: String((view.overdue || 0) + (view.flagged_reports || 0)),
+          sub: i18n.t("stat_overdue") + ": " + (view.overdue || 0) + " · " + i18n.t("stat_flagged") + ": " + (view.flagged_reports || 0),
+          cls: "stat-card-error",
+        },
+      ].forEach(function (kpi) {
+        const card = document.createElement("div");
+        card.className = "stat-card" + (kpi.cls ? " " + kpi.cls : "");
+        const lEl = document.createElement("div");
+        lEl.className = "muted";
+        lEl.textContent = kpi.label;
+        const vEl = document.createElement("div");
+        vEl.className = "stat-value";
+        vEl.textContent = kpi.value;
+        const sEl = document.createElement("div");
+        sEl.className = "muted mono";
+        sEl.style.fontSize = "12px";
+        sEl.textContent = kpi.sub;
+        card.appendChild(lEl);
+        card.appendChild(vEl);
+        card.appendChild(sEl);
+        kpiGrid.appendChild(card);
+      });
+    }
+
+    renderBars(
+      "analytics-status",
+      view.by_status,
+      view.total,
+      function (st) {
+        return i18n.statusLabel(st);
+      },
+      function (st) {
+        if (st === "Closed") return "bar-fill-success";
+        if (st === "Awaiting verification") return "bar-fill-warning";
+        return "";
+      }
+    );
+    renderBars("analytics-category", view.by_category, view.total, function (cat) {
+      return i18n.categoryLabel(cat);
+    });
+    renderBars(
+      "analytics-severity",
+      view.by_severity,
+      view.total,
+      function (sev) {
+        return i18n.t("severity_short", { n: sev });
+      },
+      function (sev) {
+        if (Number(sev) >= 4) return "bar-fill-error";
+        if (Number(sev) === 3) return "bar-fill-warning";
+        return "";
+      }
+    );
+    renderBars("analytics-department", stats.by_department, stats.total);
+
+    const prioWrap = document.getElementById("analytics-priority-list");
+    if (prioWrap) {
+      prioWrap.textContent = "";
+      const topList = view.top_priority || [];
+      if (topList.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "muted";
+        empty.textContent = i18n.t("no_records");
+        prioWrap.appendChild(empty);
+      } else {
+        topList.forEach(function (item) {
+          const row = document.createElement("div");
+          row.className = "analytics-mini-row";
+
+          const left = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent =
+            "#" + item.id + " · " + (item.title || i18n.categoryLabel(item.category));
+          const meta = document.createElement("div");
+          meta.className = "muted";
+          meta.textContent =
+            i18n.statusLabel(item.status) +
+            " · " +
+            i18n.t("severity_short", { n: item.severity }) +
+            " · " +
+            item.department_name;
+          left.appendChild(title);
+          left.appendChild(meta);
+
+          const right = document.createElement("div");
+          right.style.display = "flex";
+          right.style.alignItems = "center";
+          right.style.gap = "8px";
+          const honk = document.createElement("span");
+          honk.className = "badge badge-accent mono";
+          honk.textContent = "H " + item.honk_level;
+          const inspectBtn = document.createElement("button");
+          inspectBtn.type = "button";
+          inspectBtn.className = "btn btn-sm";
+          inspectBtn.textContent = i18n.t("inspect_btn");
+          inspectBtn.addEventListener("click", function () {
+            const search = document.getElementById("admin-search-input");
+            if (search) search.value = "#" + item.id;
+            const sf = document.getElementById("admin-status-filter");
+            if (sf) sf.value = "";
+            switchTab("queue");
+            applyQueueFilters();
+          });
+          right.appendChild(honk);
+          right.appendChild(inspectBtn);
+
+          row.appendChild(left);
+          row.appendChild(right);
+          prioWrap.appendChild(row);
+        });
+      }
+    }
+
+    const verWrap = document.getElementById("analytics-verifications-list");
+    if (verWrap) {
+      verWrap.textContent = "";
+      const vList = stats.recent_verifications || [];
+      if (vList.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "muted";
+        empty.textContent = i18n.t("no_records");
+        verWrap.appendChild(empty);
+      } else {
+        vList.forEach(function (v) {
+          const row = document.createElement("div");
+          row.className = "analytics-mini-row";
+
+          const left = document.createElement("div");
+          const title = document.createElement("strong");
+          const verdictText = v.verdict === "fixed" ? i18n.t("fixed") : i18n.t("still_broken");
+          title.textContent = "#" + v.complaint_id + " · " + verdictText;
+          const meta = document.createElement("div");
+          meta.className = "muted";
+          meta.textContent =
+            v.distance_m + "m (±" + v.accuracy_m + "m)" + (v.flag_reason ? " · " + v.flag_reason : "");
+          left.appendChild(title);
+          left.appendChild(meta);
+
+          const badge = document.createElement("span");
+          badge.className = "badge " + (v.accepted ? "badge-success" : "badge-error");
+          badge.textContent = v.accepted ? i18n.t("accepted_label") : i18n.t("rejected_label");
+
+          row.appendChild(left);
+          row.appendChild(badge);
+          verWrap.appendChild(row);
+        });
+      }
+    }
+  }
+
+  async function loadStats() {
+    const res = await apiJson("/api/admin/stats");
+    if (!res.ok) return;
+    const s = res.payload.data;
+    lastStats = s;
+    renderAnalyticsDashboard(s);
     renderDepartmentsCards();
   }
 
@@ -454,6 +681,173 @@
     });
   }
 
+  function stopInlineCamera() {
+    if (activeInlineStream) {
+      activeInlineStream.getTracks().forEach(function (t) {
+        t.stop();
+      });
+      activeInlineStream = null;
+    }
+  }
+
+  function createInlineCameraWidget(inputName) {
+    const box = document.createElement("div");
+    box.className = "inline-cam-box";
+
+    let capturedBlob = null;
+    let captureSource = "";
+    let localStream = null;
+
+    const btnRow = document.createElement("div");
+    btnRow.style.display = "flex";
+    btnRow.style.gap = "6px";
+    btnRow.style.flexWrap = "wrap";
+
+    const openCamBtn = document.createElement("button");
+    openCamBtn.type = "button";
+    openCamBtn.className = "btn btn-sm";
+    openCamBtn.textContent = i18n.t("camera_open_inline");
+
+    const snapBtn = document.createElement("button");
+    snapBtn.type = "button";
+    snapBtn.className = "btn btn-primary btn-sm";
+    snapBtn.textContent = i18n.t("capture_photo_btn");
+    snapBtn.hidden = true;
+
+    const retakeBtn = document.createElement("button");
+    retakeBtn.type = "button";
+    retakeBtn.className = "btn btn-sm";
+    retakeBtn.textContent = i18n.t("camera_retake_inline");
+    retakeBtn.hidden = true;
+
+    btnRow.appendChild(openCamBtn);
+    btnRow.appendChild(snapBtn);
+    btnRow.appendChild(retakeBtn);
+    box.appendChild(btnRow);
+
+    const videoEl = document.createElement("video");
+    videoEl.className = "inline-cam-media";
+    videoEl.autoplay = true;
+    videoEl.playsInline = true;
+    videoEl.muted = true;
+    videoEl.hidden = true;
+    box.appendChild(videoEl);
+
+    const previewImg = document.createElement("img");
+    previewImg.className = "inline-cam-media";
+    previewImg.alt = "Captured camera preview";
+    previewImg.hidden = true;
+    box.appendChild(previewImg);
+
+    const statusBadge = document.createElement("div");
+    statusBadge.className = "muted";
+    statusBadge.style.fontSize = "12px";
+    statusBadge.hidden = true;
+    box.appendChild(statusBadge);
+
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "image/jpeg,image/png";
+    fileInput.setAttribute("capture", "environment");
+    box.appendChild(fileInput);
+
+    function closeLocalStream() {
+      if (localStream) {
+        localStream.getTracks().forEach(function (t) {
+          t.stop();
+        });
+        if (activeInlineStream === localStream) activeInlineStream = null;
+        localStream = null;
+      }
+      videoEl.srcObject = null;
+      videoEl.hidden = true;
+      snapBtn.hidden = true;
+    }
+
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showStatus(i18n.t("val_geo_unsupported"), "error");
+        return;
+      }
+      stopInlineCamera();
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false,
+        });
+        activeInlineStream = localStream;
+        videoEl.srcObject = localStream;
+        videoEl.hidden = false;
+        previewImg.hidden = true;
+        snapBtn.hidden = false;
+        retakeBtn.hidden = true;
+        openCamBtn.hidden = true;
+      } catch (err) {
+        showStatus(i18n.t("err_camera_required"), "error");
+      }
+    }
+
+    openCamBtn.addEventListener("click", startCamera);
+    retakeBtn.addEventListener("click", function () {
+      capturedBlob = null;
+      captureSource = "";
+      statusBadge.hidden = true;
+      startCamera();
+    });
+
+    snapBtn.addEventListener("click", function () {
+      const w = videoEl.videoWidth || 640;
+      const h = videoEl.videoHeight || 480;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(videoEl, 0, 0, w, h);
+      canvas.toBlob(
+        function (blob) {
+          if (!blob) return;
+          capturedBlob = blob;
+          captureSource = "live_camera";
+          previewImg.src = URL.createObjectURL(blob);
+          previewImg.hidden = false;
+          statusBadge.textContent = i18n.t("camera_capture_ready");
+          statusBadge.hidden = false;
+          retakeBtn.hidden = false;
+          openCamBtn.hidden = false;
+          fileInput.value = "";
+          closeLocalStream();
+        },
+        "image/jpeg",
+        0.9
+      );
+    });
+
+    fileInput.addEventListener("change", function () {
+      if (fileInput.files && fileInput.files[0]) {
+        capturedBlob = null;
+        captureSource = "";
+        previewImg.hidden = true;
+        statusBadge.hidden = true;
+      }
+    });
+
+    function appendToFormData(fd) {
+      if (capturedBlob) {
+        fd.append(inputName, capturedBlob, "camera_evidence.jpg");
+        fd.append("capture_source", captureSource);
+        return true;
+      }
+      if (fileInput.files && fileInput.files[0]) {
+        fd.append(inputName, fileInput.files[0]);
+        return true;
+      }
+      return false;
+    }
+
+    return { element: box, appendToFormData: appendToFormData };
+  }
+
   function buildAdminAssignForm(c) {
     const form = document.createElement("form");
     form.className = "form-stack";
@@ -486,11 +880,8 @@
     assigneeInput.style.border = "1px solid var(--border-default)";
     form.appendChild(assigneeInput);
 
-    const photoInput = document.createElement("input");
-    photoInput.type = "file";
-    photoInput.accept = "image/jpeg,image/png";
-    photoInput.setAttribute("capture", "environment");
-    form.appendChild(photoInput);
+    const camWidget = createInlineCameraWidget("after_photo");
+    form.appendChild(camWidget.element);
 
     const saveBtn = document.createElement("button");
     saveBtn.type = "submit";
@@ -522,9 +913,7 @@
       const fd = new FormData();
       fd.append("assignee", assigneeInput.value.trim());
       if (deptSelect.value) fd.append("department_id", deptSelect.value);
-      if (photoInput.files && photoInput.files[0]) {
-        fd.append("after_photo", photoInput.files[0]);
-      }
+      camWidget.appendToFormData(fd);
       saveBtn.disabled = true;
       try {
         const res = await apiJson("/api/admin/complaints/" + c.id + "/assign", {
@@ -561,11 +950,8 @@
     noteInput.style.border = "1px solid var(--border-default)";
     form.appendChild(noteInput);
 
-    const photoInput = document.createElement("input");
-    photoInput.type = "file";
-    photoInput.accept = "image/jpeg,image/png";
-    photoInput.setAttribute("capture", "environment");
-    form.appendChild(photoInput);
+    const camWidget = createInlineCameraWidget("after_photo");
+    form.appendChild(camWidget.element);
 
     const saveBtn = document.createElement("button");
     saveBtn.type = "submit";
@@ -577,9 +963,7 @@
       ev.preventDefault();
       const fd = new FormData();
       fd.append("progress_note", noteInput.value.trim());
-      if (photoInput.files && photoInput.files[0]) {
-        fd.append("after_photo", photoInput.files[0]);
-      }
+      camWidget.appendToFormData(fd);
       saveBtn.disabled = true;
       try {
         const res = await apiJson("/api/admin/complaints/" + c.id + "/progress", {
@@ -612,11 +996,8 @@
     hint.textContent = i18n.t("verifier_readonly_msg");
     wrap.appendChild(hint);
 
-    const evInput = document.createElement("input");
-    evInput.type = "file";
-    evInput.accept = "image/jpeg,image/png";
-    evInput.setAttribute("capture", "environment");
-    wrap.appendChild(evInput);
+    const camWidget = createInlineCameraWidget("evidence_photo");
+    wrap.appendChild(camWidget.element);
 
     const qrInput = document.createElement("input");
     qrInput.type = "text";
@@ -646,7 +1027,7 @@
           fd.append("accuracy_m", String(pos.coords.accuracy));
           fd.append("client_timestamp", new Date(pos.timestamp || Date.now()).toISOString());
           if (qrInput.value.trim()) fd.append("qr_token", qrInput.value.trim());
-          if (evInput.files && evInput.files[0]) fd.append("evidence_photo", evInput.files[0]);
+          camWidget.appendToFormData(fd);
 
           const res = await apiJson("/api/complaints/" + c.id + "/verify", {
             method: "POST",
@@ -838,6 +1219,14 @@
 
     document.getElementById("admin-sec-close-btn").addEventListener("click", closeSecurityAlert);
     document.getElementById("admin-sec-ack-btn").addEventListener("click", closeSecurityAlert);
+
+    const scopeToggleBtn = document.getElementById("analytics-scope-toggle");
+    if (scopeToggleBtn) {
+      scopeToggleBtn.addEventListener("click", function () {
+        analyticsScopeMode = analyticsScopeMode === "citywide" ? "auto" : "citywide";
+        if (lastStats) renderAnalyticsDashboard(lastStats);
+      });
+    }
 
     document.getElementById("admin-login-form").addEventListener("submit", async function (ev) {
       ev.preventDefault();

@@ -170,6 +170,16 @@ def test_complete_five_role_municipal_journey(
         assert officer_queue.status_code == 200
         assert any(c["id"] == cid for c in officer_queue.json()["data"])
 
+        officer_stats = client.get("/api/admin/stats")
+        assert officer_stats.status_code == 200
+        st_data = officer_stats.json()["data"]
+        assert st_data["scoped"] is not None
+        assert st_data["scoped"]["department_id"] == 4
+        assert "by_status" in st_data["scoped"]
+        assert "by_severity" in st_data["scoped"]
+        assert "avg_honk_level" in st_data["scoped"]
+        assert isinstance(st_data["scoped"]["top_priority"], list)
+
         prog_res = client.post(
             f"/api/admin/complaints/{cid}/progress",
             data={"progress_note": "Cleared drain silt and replaced grate", "capture_source": "live_camera"},
@@ -234,6 +244,12 @@ def test_complete_five_role_municipal_journey(
         )
         assert close_res.status_code == 200
         assert close_res.json()["data"]["status"] == "Closed"
+
+        ver_stats = client.get("/api/admin/stats")
+        assert ver_stats.status_code == 200
+        v_data = ver_stats.json()["data"]
+        assert v_data["accepted_verifications"] >= 2
+        assert len(v_data["recent_verifications"]) >= 2
         client.post("/api/auth/logout")
 
         # 7. Citizen checks notifications & resets own password
