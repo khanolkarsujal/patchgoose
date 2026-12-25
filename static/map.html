@@ -7,7 +7,31 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <style>
+    .material-symbols-rounded {
+      font-family: 'Material Symbols Rounded';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 18px;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      display: inline-block;
+      white-space: nowrap;
+      word-wrap: normal;
+      direction: ltr;
+      -webkit-font-smoothing: antialiased;
+      vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+    .icon-btn-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+  </style>
 </head>
 <body>
   <header class="topbar topbar-wide">
@@ -22,8 +46,14 @@
         <option value="hi">हिन्दी</option>
         <option value="mr">मराठी</option>
       </select>
-      <a href="/" class="btn btn-sm" data-i18n="nav_citizen_view">Citizen Portal</a>
-      <a href="/admin" class="btn btn-sm" data-i18n="nav_admin_login">Staff Portal</a>
+      <a href="/" class="btn btn-sm icon-btn-inline">
+        <span class="material-symbols-rounded" aria-hidden="true">home</span>
+        <span data-i18n="nav_citizen_view">Citizen Portal</span>
+      </a>
+      <a href="/admin" class="btn btn-sm icon-btn-inline">
+        <span class="material-symbols-rounded" aria-hidden="true">admin_panel_settings</span>
+        <span data-i18n="nav_admin_login">Staff Portal</span>
+      </a>
     </div>
   </header>
 
@@ -34,9 +64,18 @@
         <p class="muted" style="margin:0;" data-i18n="map_page_subtitle">Real-time synchronized civic map with role-based visibility, map types, and location selection.</p>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button id="map-my-loc-btn" type="button" class="btn btn-sm" data-i18n="use_my_location">Use My Location</button>
-        <button id="map-pick-mode-btn" type="button" class="btn btn-primary btn-sm" data-i18n="map_create_from_map_btn">Pick Location on Map to Report</button>
-        <button id="map-fullscreen-btn" type="button" class="btn btn-sm">Fullscreen</button>
+        <button id="map-my-loc-btn" type="button" class="btn btn-sm icon-btn-inline">
+          <span class="material-symbols-rounded" aria-hidden="true">my_location</span>
+          <span data-i18n="use_my_location">Use My Location</span>
+        </button>
+        <button id="map-pick-mode-btn" type="button" class="btn btn-primary btn-sm icon-btn-inline">
+          <span class="material-symbols-rounded" aria-hidden="true">add_location_alt</span>
+          <span data-i18n="map_create_from_map_btn">Pick Location on Map to Report</span>
+        </button>
+        <button id="map-fullscreen-btn" type="button" class="btn btn-sm icon-btn-inline">
+          <span class="material-symbols-rounded" aria-hidden="true">fullscreen</span>
+          <span>Fullscreen</span>
+        </button>
       </div>
     </div>
 
@@ -50,8 +89,14 @@
           <div id="picked-coords-label" class="muted mono"></div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="confirm-map-pin-btn" type="button" class="btn btn-primary btn-sm" disabled data-i18n="map_confirm_pin_btn">Confirm Location &amp; Open Report Form</button>
-          <button id="cancel-map-pin-btn" type="button" class="btn btn-sm" data-i18n="modal_close">Close</button>
+          <button id="confirm-map-pin-btn" type="button" class="btn btn-primary btn-sm icon-btn-inline" disabled>
+            <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+            <span data-i18n="map_confirm_pin_btn">Confirm Location &amp; Open Report Form</span>
+          </button>
+          <button id="cancel-map-pin-btn" type="button" class="btn btn-sm icon-btn-inline">
+            <span class="material-symbols-rounded" aria-hidden="true">close</span>
+            <span data-i18n="modal_close">Close</span>
+          </button>
         </div>
       </div>
     </div>
@@ -105,7 +150,10 @@
       </aside>
 
       <section id="live-map-card" class="map-card" style="margin-bottom:0; position:relative;" aria-label="Interactive Map Canvas">
-        <button id="map-exit-fs-btn" type="button" class="btn btn-sm map-exit-fs-btn" hidden data-i18n="modal_close">Close</button>
+        <button id="map-exit-fs-btn" type="button" class="btn btn-sm map-exit-fs-btn icon-btn-inline" hidden>
+          <span class="material-symbols-rounded" aria-hidden="true">close_fullscreen</span>
+          <span data-i18n="modal_close">Close</span>
+        </button>
         <div id="live-map-canvas"></div>
       </section>
     </div>

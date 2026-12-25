@@ -46,6 +46,23 @@
     return { ok: res.ok && payload.ok, status: res.status, payload: payload };
   }
 
+  function createIcon(name) {
+    const span = document.createElement("span");
+    span.className = "material-symbols-rounded";
+    span.setAttribute("aria-hidden", "true");
+    span.textContent = name;
+    return span;
+  }
+
+  function setButtonWithIcon(btn, iconName, labelText) {
+    btn.classList.add("icon-btn-inline");
+    btn.textContent = "";
+    btn.appendChild(createIcon(iconName));
+    const lbl = document.createElement("span");
+    lbl.textContent = labelText;
+    btn.appendChild(lbl);
+  }
+
   function getDirectionsUrl(lat, lng) {
     return (
       "https://www.google.com/maps/dir/?api=1&destination=" +
@@ -218,8 +235,42 @@
     });
   }
 
+  async function loadCityNotice() {
+    const box = document.getElementById("city-notice-current");
+    if (!box) return;
+    try {
+      const res = await apiJson("/api/city-notice");
+      if (!res.ok) {
+        box.textContent = "No active city notice.";
+        return;
+      }
+      const notice = res.payload.data;
+      if (!notice || !notice.message) {
+        box.textContent = "No active city notice.";
+        return;
+      }
+      box.textContent = "";
+      const titleEl = document.createElement("strong");
+      titleEl.textContent = (notice.title || "City Notice") + ": ";
+      box.appendChild(titleEl);
+      const msgEl = document.createElement("span");
+      msgEl.textContent = notice.message;
+      box.appendChild(msgEl);
+      if (notice.created_at) {
+        const timeEl = document.createElement("span");
+        timeEl.className = "muted mono";
+        timeEl.style.marginLeft = "8px";
+        timeEl.style.fontSize = "12px";
+        timeEl.textContent = "(" + new Date(notice.created_at).toLocaleString() + ")";
+        box.appendChild(timeEl);
+      }
+    } catch (_err) {
+      box.textContent = "No active city notice.";
+    }
+  }
+
   async function loadDashboardData() {
-    await Promise.all([loadStats(), loadQueue()]);
+    await Promise.all([loadStats(), loadQueue(), loadCityNotice()]);
     const isSuper = currentUser && currentUser.role === "Super Admin";
     const isAdmin = isSuper || (currentUser && currentUser.role === "Municipal Corporation Admin");
     if (isAdmin && activeTab === "audit") await loadAuditLogs();
@@ -569,7 +620,13 @@
       tdId.appendChild(idLine);
 
       const statusBadge = document.createElement("span");
-      statusBadge.className = "badge";
+      statusBadge.className =
+        "badge" +
+        (c.status === "Rejected"
+          ? " badge-error"
+          : c.status === "Closed"
+          ? " badge-success"
+          : "");
       statusBadge.textContent = i18n.statusLabel(c.status);
       tdId.appendChild(statusBadge);
 
@@ -605,10 +662,10 @@
       descEl.textContent = c.description;
       tdInfo.appendChild(descEl);
 
-      if (c.progress_note) {
+      if (c.gov_note || c.progress_note) {
         const noteEl = document.createElement("div");
         noteEl.className = "muted";
-        noteEl.textContent = "Progress: " + c.progress_note;
+        noteEl.textContent = "Gov Update / ETA: " + (c.gov_note || c.progress_note);
         tdInfo.appendChild(noteEl);
       }
 
@@ -652,7 +709,11 @@
       dirLink.href = getDirectionsUrl(c.lat, c.lng);
       dirLink.target = "_blank";
       dirLink.rel = "noopener noreferrer";
-      dirLink.textContent = i18n.t("directions_title");
+      dirLink.className = "icon-btn-inline";
+      dirLink.appendChild(createIcon("directions"));
+      const dirTxt = document.createElement("span");
+      dirTxt.textContent = i18n.t("directions_title");
+      dirLink.appendChild(dirTxt);
       links.appendChild(dirLink);
       tdInfo.appendChild(links);
       tr.appendChild(tdInfo);
@@ -682,6 +743,11 @@
         doneText.className = "muted";
         doneText.textContent = i18n.t("closed_verified_msg");
         tdAction.appendChild(doneText);
+      } else if (c.status === "Rejected") {
+        const rejText = document.createElement("span");
+        rejText.className = "muted";
+        rejText.textContent = "Dismissed as False Report";
+        tdAction.appendChild(rejText);
       } else if (isVerifier) {
         tdAction.appendChild(buildVerifierForm(c));
       } else if (isOfficer) {
@@ -719,18 +785,18 @@
     const openCamBtn = document.createElement("button");
     openCamBtn.type = "button";
     openCamBtn.className = "btn btn-sm";
-    openCamBtn.textContent = i18n.t("camera_open_inline");
+    setButtonWithIcon(openCamBtn, "photo_camera", i18n.t("camera_open_inline"));
 
     const snapBtn = document.createElement("button");
     snapBtn.type = "button";
     snapBtn.className = "btn btn-primary btn-sm";
-    snapBtn.textContent = i18n.t("capture_photo_btn");
+    setButtonWithIcon(snapBtn, "camera", i18n.t("capture_photo_btn"));
     snapBtn.hidden = true;
 
     const retakeBtn = document.createElement("button");
     retakeBtn.type = "button";
     retakeBtn.className = "btn btn-sm";
-    retakeBtn.textContent = i18n.t("camera_retake_inline");
+    setButtonWithIcon(retakeBtn, "refresh", i18n.t("camera_retake_inline"));
     retakeBtn.hidden = true;
 
     btnRow.appendChild(openCamBtn);
@@ -861,6 +927,67 @@
     return { element: box, appendToFormData: appendToFormData };
   }
 
+  function buildRejectButton(c) {
+    const rejectBtn = document.createElement("button");
+    rejectBtn.type = "button";
+    rejectBtn.className = "btn btn-sm btn-danger-outline";
+    setButtonWithIcon(rejectBtn, "report_off", "Dismiss as False Report");
+    rejectBtn.addEventListener("click", async function () {
+      rejectBtn.disabled = true;
+      try {
+        const res = await apiJson("/api/admin/complaints/" + c.id + "/reject", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "False Report" }),
+        });
+        if (!res.ok) {
+          showStatus(i18n.translateError(res.payload), "error");
+          return;
+        }
+        showStatus("#" + c.id + " → Rejected (False Report)", "success");
+        await loadDashboardData();
+      } catch (err) {
+        showStatus(i18n.t("err_network", { reason: err.message }), "error");
+      } finally {
+        rejectBtn.disabled = false;
+      }
+    });
+    return rejectBtn;
+  }
+
+  function buildAfterPhotoButton(c, camWidget) {
+    const uploadBtn = document.createElement("button");
+    uploadBtn.type = "button";
+    uploadBtn.className = "btn btn-sm";
+    setButtonWithIcon(uploadBtn, "add_a_photo", "Upload After Photo");
+    uploadBtn.addEventListener("click", async function () {
+      const fd = new FormData();
+      const hasPhoto = camWidget.appendToFormData(fd);
+      if (!hasPhoto) {
+        showStatus("Please capture or select an after-photo first.", "error");
+        return;
+      }
+      uploadBtn.disabled = true;
+      try {
+        const res = await apiJson("/api/admin/complaints/" + c.id + "/after-photo", {
+          method: "POST",
+          body: fd,
+        });
+        if (!res.ok) {
+          showStatus(i18n.translateError(res.payload), "error");
+          return;
+        }
+        showStatus("#" + c.id + " → " + i18n.statusLabel(res.payload.data.status), "success");
+        await loadDashboardData();
+      } catch (err) {
+        showStatus(i18n.t("err_network", { reason: err.message }), "error");
+      } finally {
+        uploadBtn.disabled = false;
+      }
+    });
+    return uploadBtn;
+  }
+
   function buildAdminAssignForm(c) {
     const form = document.createElement("form");
     form.className = "form-stack";
@@ -893,20 +1020,33 @@
     assigneeInput.style.border = "1px solid var(--border-default)";
     form.appendChild(assigneeInput);
 
+    const govNoteInput = document.createElement("input");
+    govNoteInput.type = "text";
+    govNoteInput.placeholder = "Gov Update / ETA note (e.g. Crew dispatched, ETA 4 PM)";
+    govNoteInput.value = c.gov_note || c.progress_note || "";
+    govNoteInput.style.padding = "7px 10px";
+    govNoteInput.style.borderRadius = "8px";
+    govNoteInput.style.border = "1px solid var(--border-default)";
+    form.appendChild(govNoteInput);
+
     const camWidget = createInlineCameraWidget("after_photo");
     form.appendChild(camWidget.element);
 
     const saveBtn = document.createElement("button");
     saveBtn.type = "submit";
     saveBtn.className = "btn btn-primary btn-sm";
-    saveBtn.textContent = i18n.t("save_assign_btn");
+    setButtonWithIcon(saveBtn, "assignment_turned_in", i18n.t("save_assign_btn"));
     form.appendChild(saveBtn);
+
+    if (c.status === "Assigned") {
+      form.appendChild(buildAfterPhotoButton(c, camWidget));
+    }
 
     if (c.status === "Awaiting verification") {
       const qrBtn = document.createElement("button");
       qrBtn.type = "button";
       qrBtn.className = "btn btn-sm";
-      qrBtn.textContent = i18n.t("generate_qr_btn");
+      setButtonWithIcon(qrBtn, "qr_code_2", i18n.t("generate_qr_btn"));
       qrBtn.addEventListener("click", async function () {
         const qRes = await apiJson("/api/admin/complaints/" + c.id + "/qr-token", { method: "POST" });
         if (!qRes.ok) {
@@ -921,11 +1061,18 @@
       form.appendChild(qrBtn);
     }
 
+    form.appendChild(buildRejectButton(c));
+
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       const fd = new FormData();
       fd.append("assignee", assigneeInput.value.trim());
       if (deptSelect.value) fd.append("department_id", deptSelect.value);
+      const noteVal = govNoteInput.value.trim();
+      if (noteVal) {
+        fd.append("gov_note", noteVal);
+        fd.append("progress_note", noteVal);
+      }
       camWidget.appendToFormData(fd);
       saveBtn.disabled = true;
       try {
@@ -957,7 +1104,7 @@
     const noteInput = document.createElement("input");
     noteInput.type = "text";
     noteInput.placeholder = i18n.t("progress_note_placeholder");
-    noteInput.value = c.progress_note || "";
+    noteInput.value = c.gov_note || c.progress_note || "";
     noteInput.style.padding = "7px 10px";
     noteInput.style.borderRadius = "8px";
     noteInput.style.border = "1px solid var(--border-default)";
@@ -969,8 +1116,14 @@
     const saveBtn = document.createElement("button");
     saveBtn.type = "submit";
     saveBtn.className = "btn btn-primary btn-sm";
-    saveBtn.textContent = i18n.t("save_progress_btn");
+    setButtonWithIcon(saveBtn, "save", i18n.t("save_progress_btn"));
     form.appendChild(saveBtn);
+
+    if (c.status === "Assigned") {
+      form.appendChild(buildAfterPhotoButton(c, camWidget));
+    }
+
+    form.appendChild(buildRejectButton(c));
 
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
@@ -1245,6 +1398,75 @@
       scopeToggleBtn.addEventListener("click", function () {
         analyticsScopeMode = analyticsScopeMode === "citywide" ? "auto" : "citywide";
         if (lastStats) renderAnalyticsDashboard(lastStats);
+      });
+    }
+
+    async function handleDemoLogin(roleKey) {
+      hideStatus();
+      const res = await apiJson("/api/auth/demo-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: roleKey }),
+      });
+      if (!res.ok) {
+        showStatus(i18n.translateError(res.payload), "error");
+        return;
+      }
+      currentUser = res.payload.data.user;
+      updateViewForAuth();
+      await loadDepartments();
+      await loadDashboardData();
+    }
+
+    const demoAdminBtn = document.getElementById("demo-login-admin-btn");
+    if (demoAdminBtn) {
+      demoAdminBtn.addEventListener("click", function () {
+        handleDemoLogin("admin");
+      });
+    }
+
+    const demoOfficerBtn = document.getElementById("demo-login-officer-btn");
+    if (demoOfficerBtn) {
+      demoOfficerBtn.addEventListener("click", function () {
+        handleDemoLogin("officer");
+      });
+    }
+
+    const cityNoticeForm = document.getElementById("city-notice-form");
+    if (cityNoticeForm) {
+      cityNoticeForm.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        const titleInput = document.getElementById("city-notice-title");
+        const msgInput = document.getElementById("city-notice-input");
+        const title = titleInput ? titleInput.value.trim() : "";
+        const message = msgInput ? msgInput.value.trim() : "";
+        if (!message) return;
+
+        const submitBtn = document.getElementById("city-notice-submit-btn");
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          const res = await apiJson("/api/city-notice", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: title || "City Notice",
+              message: message,
+              is_active: true,
+            }),
+          });
+          if (!res.ok) {
+            showStatus(i18n.translateError(res.payload), "error");
+            return;
+          }
+          if (msgInput) msgInput.value = "";
+          if (titleInput) titleInput.value = "";
+          showStatus("City Notice published to citizen feed.", "success");
+          await loadCityNotice();
+        } catch (err) {
+          showStatus(i18n.t("err_network", { reason: err.message }), "error");
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
       });
     }
 
