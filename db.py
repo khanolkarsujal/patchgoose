@@ -1213,53 +1213,188 @@ def list_audit_logs(
     return [dict(r) for r in rows]
 
 
-def get_admin_stats(db_path: str | None = None) -> dict[str, Any]:
-    now = datetime.now(timezone.utc)
-    overdue_cutoff = (now - timedelta(days=7)).isoformat()
-    with get_conn(db_path) as conn:
-        status_rows = conn.execute(
-            "SELECT status, COUNT(*) AS cnt FROM complaints GROUP BY status"
-        ).fetchall()
-        counts = {r["status"]: int(r["cnt"]) for r in status_rows}
-        total = sum(counts.values())
+def _compute_scope_stats(
+    conn: sqlite3.Connection,
+    *,
+    department_id: int | None = None,
+    overdue_cutoff: str,
+) -> dict[str, Any]:
+    where_clause = "WHERE c.department_id = ?" if department_id is not None else ""
+    params: tuple[Any, ...] = (department_id,) if department_id is not None else ()
 
-        cat_rows = conn.execute(
-            "SELECT category, COUNT(*) AS cnt FROM complaints GROUP BY category"
-        ).fetchall()
-        by_category = {r["category"]: int(r["cnt"]) for r in cat_rows}
+    status_rows = conn.execute(
+        f"SELECT c.status, COUNT(*) AS cnt FROM complaints c {where_clause} GROUP BY c.status",
+        params,
+    ).fetchall()
+    counts = {r["status"]: int(r["cnt"]) for r in status_rows}
+    total = sum(counts.values())
 
-        dept_rows = conn.execute(
-            """
-            SELECT COALESCE(d.name, 'Unassigned') AS dept, COUNT(*) AS cnt
-            FROM complaints c
-            LEFT JOIN departments d ON d.id = c.department_id
-            GROUP BY COALESCE(d.name, 'Unassigned')
-            """
-        ).fetchall()
-        by_department = {r["dept"]: int(r["cnt"]) for r in dept_rows}
+    cat_rows = conn.execute(
+        f"SELECT c.category, COUNT(*) AS cnt FROM complaints c {where_clause} GROUP BY c.category",
+        params,
+    ).fetchall()
+    by_category = {r["category"]: int(r["cnt"]) for r in cat_rows}
 
-        overdue_row = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM complaints WHERE status != 'Closed' AND created_at < ?",
-            (overdue_cutoff,),
-        ).fetchone()
-        flagged_row = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM complaints WHERE suspicious_flags != '[]'"
-        ).fetchone()
-        failed_verify_row = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM verification_attempts WHERE accepted = 0"
-        ).fetchone()
+    sev_rows = conn.execute(
+        f"SELECT c.severity, COUNT(*) AS cnt FROM complaints c {where_clause} GROUP BY c.severity",
+        params,
+    ).fetchall()
+    sev_raw = {int(r["severity"]): int(r["cnt"]) for r in sev_rows}
+    by_severity = {str(s): sev_raw.get(s, 0) for s in (5, 4, 3, 2, 1)}
+
+    dept_rows = conn.execute(
+        f"""
+        SELECT COALESCE(d.name, 'Unassigned') AS dept, COUNT(*) AS cnt
+        FROM complaints c
+        LEFT JOIN departments d ON d.id = c.department_id
+        {where_clause}
+        GROUP BY COALESCE(d.name, 'Unassigned')
+        """,
+        params,
+    ).fetchall()
+    by_department = {r["dept"]: int(r["cnt"]) for r in dept_rows}
+
+    extra_overdue = " AND c.department_id = ?" if department_id is not None else ""
+    overdue_row = conn.execute(
+        f"SELECT COUNT(*) AS cnt FROM complaints c WHERE c.status != 'Closed' AND c.created_at < ?{extra_overdue}",
+        (overdue_cutoff, *params),
+    ).fetchone()
+    flagged_row = conn.execute(
+        f"SELECT COUNT(*) AS cnt FROM complaints c WHERE c.suspicious_flags != '[]'{extra_overdue}",
+        params,
+    ).fetchone()
+    reopen_row = conn.execute(
+        f"SELECT COALESCE(SUM(c.reopen_count), 0) AS total_reopens FROM complaints c {where_clause}",
+        params,
+    ).fetchone()
+
+    all_rows = conn.execute(
+        f"""
+        SELECT c.id, c.title, c.category, c.status, c.severity, c.reopen_count, c.created_at,
+               d.name AS department_name,
+               (SELECT COUNT(*) FROM supporters s WHERE s.complaint_id = c.id) AS supporter_count
+        FROM complaints c
+        LEFT JOIN departments d ON d.id = c.department_id
+        {where_clause}
+        """,
+        params,
+    ).fetchall()
+
+    honk_scores: list[int] = []
+    active_items: list[dict[str, Any]] = []
+    for row in all_rows:
+        breakdown = compute_honk_breakdown(
+            severity=int(row["severity"]),
+            supporters=int(row["supporter_count"]),
+            reopens=int(row["reopen_count"]),
+            created_at=str(row["created_at"]),
+        )
+        honk_val = int(breakdown["total"])
+        honk_scores.append(honk_val)
+        if row["status"] != "Closed":
+            active_items.append(
+                {
+                    "id": int(row["id"]),
+                    "title": row["title"] or "",
+                    "category": row["category"],
+                    "status": row["status"],
+                    "severity": int(row["severity"]),
+                    "reopen_count": int(row["reopen_count"]),
+                    "department_name": row["department_name"] or "Unassigned",
+                    "honk_level": honk_val,
+                }
+            )
+
+    active_items.sort(key=lambda item: (-item["honk_level"], item["id"]))
+    closed_count = counts.get("Closed", 0)
+    by_status = {
+        status_name: counts.get(status_name, 0)
+        for status_name in ("Open", "Assigned", "Awaiting verification", "Closed")
+    }
 
     return {
         "total": total,
         "open": counts.get("Open", 0),
         "assigned": counts.get("Assigned", 0),
         "awaiting_verification": counts.get("Awaiting verification", 0),
-        "closed": counts.get("Closed", 0),
+        "closed": closed_count,
         "overdue": int(overdue_row["cnt"]) if overdue_row else 0,
         "flagged_reports": int(flagged_row["cnt"]) if flagged_row else 0,
-        "rejected_verifications": int(failed_verify_row["cnt"]) if failed_verify_row else 0,
+        "total_reopens": int(reopen_row["total_reopens"]) if reopen_row else 0,
+        "resolution_rate_pct": round((closed_count / total) * 100, 1) if total > 0 else 0.0,
+        "avg_honk_level": round(sum(honk_scores) / len(honk_scores), 1) if honk_scores else 0.0,
+        "by_status": by_status,
         "by_category": by_category,
+        "by_severity": by_severity,
         "by_department": by_department,
+        "top_priority": active_items[:5],
+    }
+
+
+def get_admin_stats(
+    db_path: str | None = None,
+    *,
+    department_id: int | None = None,
+) -> dict[str, Any]:
+    now = datetime.now(timezone.utc)
+    overdue_cutoff = (now - timedelta(days=7)).isoformat()
+    with get_conn(db_path) as conn:
+        citywide = _compute_scope_stats(conn, department_id=None, overdue_cutoff=overdue_cutoff)
+
+        failed_verify_row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM verification_attempts WHERE accepted = 0"
+        ).fetchone()
+        accepted_verify_row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM verification_attempts WHERE accepted = 1"
+        ).fetchone()
+
+        verify_rows = conn.execute(
+            """
+            SELECT va.id, va.complaint_id, va.verdict, va.distance_m, va.accuracy_m,
+                   va.accepted, va.flag_reason, va.server_timestamp,
+                   c.category, c.title
+            FROM verification_attempts va
+            LEFT JOIN complaints c ON c.id = va.complaint_id
+            ORDER BY va.id DESC
+            LIMIT 8
+            """
+        ).fetchall()
+        recent_verifications = [
+            {
+                "id": int(r["id"]),
+                "complaint_id": int(r["complaint_id"]),
+                "verdict": r["verdict"],
+                "distance_m": round(float(r["distance_m"] or 0.0), 1),
+                "accuracy_m": round(float(r["accuracy_m"] or 0.0), 1),
+                "accepted": bool(r["accepted"]),
+                "flag_reason": r["flag_reason"] or "",
+                "created_at": r["server_timestamp"],
+                "category": r["category"] or "",
+                "title": r["title"] or "",
+            }
+            for r in verify_rows
+        ]
+
+        scoped_stats: dict[str, Any] | None = None
+        if department_id is not None:
+            dept_row = conn.execute(
+                "SELECT id, name FROM departments WHERE id = ?",
+                (int(department_id),),
+            ).fetchone()
+            scoped_stats = _compute_scope_stats(
+                conn,
+                department_id=int(department_id),
+                overdue_cutoff=overdue_cutoff,
+            )
+            scoped_stats["department_id"] = int(department_id)
+            scoped_stats["department_name"] = dept_row["name"] if dept_row else f"Dept #{department_id}"
+
+    return {
+        **citywide,
+        "accepted_verifications": int(accepted_verify_row["cnt"]) if accepted_verify_row else 0,
+        "rejected_verifications": int(failed_verify_row["cnt"]) if failed_verify_row else 0,
+        "recent_verifications": recent_verifications,
+        "scoped": scoped_stats,
     }
 
 
