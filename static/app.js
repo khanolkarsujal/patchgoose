@@ -23,6 +23,8 @@
   let capturedVideoBlob = null;
   let mediaRecorder = null;
   let recordedChunks = [];
+  let hotspotLayer = null;
+  let layerControl = null;
   let recordTimer = null;
 
   function showSecurityAlert(message) {
@@ -345,7 +347,28 @@
         openDetailModal(c.id);
       });
 
+      const waPicker = typeof createWardPicker === "function" ? createWardPicker() : null;
+      if (waPicker) {
+        waPicker.style.maxWidth = "100%";
+        const sel = waPicker.querySelector("select");
+        if (sel) sel.style.maxWidth = "100%";
+        rightBtns.appendChild(waPicker);
+      }
+
+      const waBtn = document.createElement("button");
+      waBtn.type = "button";
+      waBtn.className = "btn btn-sm btn-whatsapp";
+      waBtn.textContent = "WhatsApp";
+      waBtn.addEventListener("click", function () {
+        if (typeof openWhatsAppForward === "function") {
+          const wardEntry = waPicker ? waPicker.getSelectedWard() : null;
+          const phone = wardEntry && wardEntry.phone ? String(wardEntry.phone).replace(/\D/g, "") : "";
+          openWhatsAppForward(c, getWhatsAppLang(), phone, wardEntry);
+        }
+      });
+
       rightBtns.appendChild(popLink);
+      rightBtns.appendChild(waBtn);
       rightBtns.appendChild(detailBtn);
 
       actions.appendChild(supportBtn);
@@ -838,6 +861,35 @@
       evBox.appendChild(evImg);
       container.appendChild(evBox);
     }
+
+    const waRow = document.createElement("div");
+    waRow.style.display = "flex";
+    waRow.style.flexWrap = "wrap";
+    waRow.style.alignItems = "center";
+    waRow.style.gap = "8px";
+    waRow.style.marginBottom = "14px";
+
+    const waDetailPicker = typeof createWardPicker === "function" ? createWardPicker() : null;
+    if (waDetailPicker) {
+      waDetailPicker.style.maxWidth = "100%";
+      const sel = waDetailPicker.querySelector("select");
+      if (sel) sel.style.maxWidth = "100%";
+      waRow.appendChild(waDetailPicker);
+    }
+
+    const waDetailBtn = document.createElement("button");
+    waDetailBtn.type = "button";
+    waDetailBtn.className = "btn btn-sm btn-whatsapp";
+    waDetailBtn.textContent = "Forward on WhatsApp";
+    waDetailBtn.addEventListener("click", function () {
+      if (typeof openWhatsAppForward === "function") {
+        const wardEntry = waDetailPicker ? waDetailPicker.getSelectedWard() : null;
+        const phone = wardEntry && wardEntry.phone ? String(wardEntry.phone).replace(/\D/g, "") : "";
+        openWhatsAppForward(c, getWhatsAppLang(), phone, wardEntry);
+      }
+    });
+    waRow.appendChild(waDetailBtn);
+    container.appendChild(waRow);
 
     const actionStatus = document.createElement("div");
     actionStatus.className = "notice";
@@ -1383,4 +1435,112 @@
       loadComplaints();
     });
   });
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function distanceMeters(aLat, aLng, bLat, bLng) {
+    const toRad = function (deg) { return (deg * Math.PI) / 180; };
+    const r = 6371000;
+    const dLat = toRad(bLat - aLat);
+    const dLng = toRad(bLng - aLng);
+    const s =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * r * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+  }
+
+  function getWhatsAppLang() {
+    const lang = i18n.getLang();
+    return lang === "hi" || lang === "mr" ? lang : "en";
+  }
+
+  function renderHotspots(map, complaints) {
+    if (!map || typeof L === "undefined") return null;
+
+    if (!hotspotLayer) {
+      hotspotLayer = L.layerGroup().addTo(map);
+      layerControl = L.control.layers(null, { Hotspots: hotspotLayer }).addTo(map);
+    } else {
+      hotspotLayer.clearLayers();
+    }
+
+    const radiusM = 150;
+    const valid = (complaints || []).filter(function (c) {
+      return Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng));
+    });
+    const visited = new Set();
+    const accent = cssVar("--accent-primary");
+
+    for (let i = 0; i < valid.length; i += 1) {
+      if (visited.has(i)) continue;
+      visited.add(i);
+
+      const cluster = [valid[i]];
+      for (let j = i + 1; j < valid.length; j += 1) {
+        if (visited.has(j)) continue;
+        const dist = distanceMeters(
+          Number(valid[i].lat),
+          Number(valid[i].lng),
+          Number(valid[j].lat),
+          Number(valid[j].lng)
+        );
+        if (dist <= radiusM) {
+          visited.add(j);
+          cluster.push(valid[j]);
+        }
+      }
+
+      if (cluster.length < 2) continue;
+
+      const avgLat = cluster.reduce(function (s, c) { return s + Number(c.lat); }, 0) / cluster.length;
+      const avgLng = cluster.reduce(function (s, c) { return s + Number(c.lng); }, 0) / cluster.length;
+
+      const circle = L.circle([avgLat, avgLng], {
+        radius: radiusM,
+        color: accent,
+        fillColor: accent,
+        fillOpacity: 0.2,
+        weight: 2,
+      });
+
+      const makePopup = function () {
+        const popup = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = cluster.length + " complaints";
+        const list = document.createElement("ul");
+        list.className = "hotspot-popup-list";
+        cluster.forEach(function (c) {
+          const item = document.createElement("li");
+          item.textContent = "#" + (c.id ?? "-") + " · " + i18n.categoryLabel(c.category);
+          list.appendChild(item);
+        });
+        popup.appendChild(title);
+        popup.appendChild(list);
+        return popup;
+      };
+
+      circle.bindPopup(makePopup());
+      circle.addTo(hotspotLayer);
+
+      const pin = document.createElement("div");
+      pin.className = "hotspot-pin";
+      pin.textContent = "!" + cluster.length;
+
+      const hotspotMarker = L.marker([avgLat, avgLng], {
+        icon: L.divIcon({
+          className: "hotspot-icon",
+          html: pin.outerHTML,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+        }),
+      });
+      hotspotMarker.bindPopup(makePopup());
+      hotspotMarker.addTo(hotspotLayer);
+    }
+
+    return hotspotLayer;
+  }
+
+  window.renderHotspots = renderHotspots;
 })();

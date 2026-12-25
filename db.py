@@ -5,6 +5,7 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Iterator
 
 from rules import compute_honk_breakdown
@@ -53,9 +54,22 @@ ALLOWED_SORT_FIELDS: dict[str, str] = {
 }
 
 
+def _resolve_db_path(db_path: str | None = None) -> str:
+    if db_path:
+        return db_path
+    explicit = (os.environ.get("PATCHGOOSE_DB") or os.environ.get("DB_PATH") or "").strip()
+    if explicit:
+        return explicit
+    vol = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
+    if vol:
+        return str(Path(vol) / "patchgoose.db")
+    return DEFAULT_DB_PATH
+
+
 @contextmanager
 def get_conn(db_path: str | None = None) -> Iterator[sqlite3.Connection]:
-    path = db_path or os.environ.get("PATCHGOOSE_DB", DEFAULT_DB_PATH)
+    path = _resolve_db_path(db_path)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")

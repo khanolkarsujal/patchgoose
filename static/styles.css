@@ -7,6 +7,9 @@
   --border-default: #E8E1D5;
   --state-error: #B91C1C;
   --state-success: #166534;
+  --whatsapp-bg: #25D366;
+  --whatsapp-bg-hover: #1ebe5d;
+  --whatsapp-fg: #ffffff;
 
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-sans: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
@@ -166,6 +169,72 @@ a:hover {
   background: var(--state-error);
   border-color: var(--state-error);
   color: var(--bg-surface);
+}
+
+.btn-whatsapp {
+  background: var(--whatsapp-bg);
+  border-color: var(--whatsapp-bg);
+  color: var(--whatsapp-fg);
+}
+
+.btn-whatsapp:hover {
+  background: var(--whatsapp-bg-hover);
+  border-color: var(--whatsapp-bg-hover);
+}
+
+.hotspot-icon {
+  background: transparent;
+  border: none;
+}
+
+.hotspot-pin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: var(--bg-surface);
+  border: 2px solid var(--bg-surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.hotspot-pin::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--accent-primary);
+  animation: hotspot-pulse 2s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes hotspot-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hotspot-pin::after {
+    animation: none;
+  }
+}
+
+.hotspot-popup-list {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 13px;
 }
 
 .btn-sm {
