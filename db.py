@@ -251,6 +251,19 @@ def init_db(db_path: str | None = None) -> None:
                 FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
             );
 
+            CREATE TABLE IF NOT EXISTS complaint_comments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                complaint_id INTEGER NOT NULL,
+                author_role TEXT NOT NULL DEFAULT 'Citizen',
+                author_name TEXT NOT NULL DEFAULT 'Citizen',
+                body TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (complaint_id) REFERENCES complaints(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_comments_comp
+                ON complaint_comments(complaint_id, id ASC);
+
             CREATE INDEX IF NOT EXISTS idx_complaints_status_cat
                 ON complaints(status, category);
             CREATE INDEX IF NOT EXISTS idx_audit_logs_ts
@@ -347,6 +360,12 @@ def _enrich_complaint(
         "created_by_user_id": raw.get("created_by_user_id"),
         "reported_by": reporter_name or "",
         "supporters": supporter_count,
+        "comment_count": int(
+            conn.execute(
+                "SELECT COUNT(*) FROM complaint_comments WHERE complaint_id = ?",
+                (raw["id"],),
+            ).fetchone()[0]
+        ),
         "honk_level": honk["total"],
         "honk_breakdown": honk,
         "events": [dict(ev) for ev in events_rows],
@@ -450,6 +469,52 @@ def get_complaint(
         if row is None:
             return None
         return _enrich_complaint(conn, row, include_private=include_private)
+
+
+def list_complaint_comments(
+    complaint_id: int,
+    db_path: str | None = None,
+) -> list[dict[str, Any]]:
+    with get_conn(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT id, complaint_id, author_role, author_name, body, created_at
+            FROM complaint_comments
+            WHERE complaint_id = ?
+            ORDER BY id ASC
+            """,
+            (complaint_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_complaint_comment(
+    complaint_id: int,
+    author_role: str,
+    author_name: str,
+    body: str,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    now = datetime.now(timezone.utc).isoformat()
+    with get_conn(db_path) as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO complaint_comments (
+                complaint_id, author_role, author_name, body, created_at
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (complaint_id, author_role, author_name, body, now),
+        )
+        row = conn.execute(
+            """
+            SELECT id, complaint_id, author_role, author_name, body, created_at
+            FROM complaint_comments
+            WHERE id = ?
+            """,
+            (cur.lastrowid,),
+        ).fetchone()
+        return dict(row)
 
 
 def list_recent_complaints_for_anomaly(

@@ -383,3 +383,38 @@ def test_demo_login_reject_cooldown_proximity_and_city_notice(
         )
         assert blocked_res.status_code == 429
         assert blocked_res.json()["error_code"] == "reporting_cooldown"
+
+
+def test_complaint_comments_and_persistence(tmp_path: Path, monkeypatch) -> None:
+    db_path = tmp_path / "comments_test.db"
+    monkeypatch.setenv("PATCHGOOSE_DB", str(db_path))
+    monkeypatch.setenv("APP_ENV", "testing")
+    monkeypatch.setenv("SESSION_SECRET", "test-secret-for-pytest-only-123456")
+
+    with TestClient(main.app) as client:
+        complaints = client.get("/api/complaints").json()["data"]
+        cid = complaints[0]["id"]
+
+        res_empty = client.get(f"/complaints/{cid}/comments")
+        assert res_empty.status_code == 200
+        assert res_empty.json()["data"]["comment_count"] == 0
+
+        res_bad = client.post(f"/complaints/{cid}/comments", json={"author_name": "Saad", "body": "   "})
+        assert res_bad.status_code == 400
+
+        res_post = client.post(
+            f"/complaints/{cid}/comments",
+            json={"author_name": "Saad", "body": "Crew checked the junction."},
+        )
+        assert res_post.status_code == 201
+        assert res_post.json()["data"]["comment_count"] == 1
+        assert res_post.json()["data"]["comment"]["author_name"] == "Saad"
+
+    # Re-open app on the same SQLite DB to verify persistence across restarts
+    with TestClient(main.app) as client2:
+        res_list = client2.get(f"/api/complaints/{cid}/comments")
+        assert res_list.status_code == 200
+        assert res_list.json()["data"]["comment_count"] == 1
+        assert res_list.json()["data"]["comments"][0]["body"] == "Crew checked the junction."
+        detail = client2.get(f"/api/complaints/{cid}").json()["data"]
+        assert detail["comment_count"] == 1

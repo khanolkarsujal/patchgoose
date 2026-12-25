@@ -222,6 +222,11 @@ class SupportBody(BaseModel):
     browser_id: str = Field(..., min_length=1, max_length=128)
 
 
+class CommentBody(BaseModel):
+    author_name: str = Field(default="", max_length=60)
+    body: str = Field(..., min_length=1, max_length=600)
+
+
 class CreateUserBody(BaseModel):
     username: str = Field(..., min_length=3, max_length=64)
     password: str = Field(..., min_length=8, max_length=256)
@@ -856,6 +861,58 @@ def api_support_complaint(
     browser_hash = security.hash_identifier(browser_id, settings.session_secret)
     added, updated = db.add_supporter(complaint_id, browser_hash)
     return ok_response({"added": added, "complaint": updated})
+
+
+@app.get("/api/complaints/{complaint_id}/comments")
+@app.get("/complaints/{complaint_id}/comments")
+def api_list_complaint_comments(complaint_id: int) -> JSONResponse:
+    existing = db.get_complaint(complaint_id, include_private=False)
+    if existing is None:
+        return error_response("Complaint not found.", status_code=404, error_code="not_found")
+    comments = db.list_complaint_comments(complaint_id)
+    return ok_response({"comments": comments, "comment_count": len(comments)})
+
+
+@app.post("/api/complaints/{complaint_id}/comments")
+@app.post("/complaints/{complaint_id}/comments")
+def api_add_complaint_comment(
+    request: Request, complaint_id: int, body: CommentBody
+) -> JSONResponse:
+    settings = config.get_settings()
+    limited = _rate_limit_check(
+        request,
+        scope="comment",
+        limit=settings.rate_limit_support_max,
+        window_sec=settings.rate_limit_support_window_sec,
+    )
+    if limited is not None:
+        return limited
+
+    text = body.body.strip()
+    if not text:
+        return error_response("Comment text is required.", status_code=400, error_code="validation_error")
+
+    existing = db.get_complaint(complaint_id, include_private=False)
+    if existing is None:
+        return error_response("Complaint not found.", status_code=404, error_code="not_found")
+
+    user = auth.get_current_user(request)
+    if user:
+        author_role = str(user.get("role") or "Citizen")
+        author_name = str(user.get("full_name") or user.get("username") or "Citizen")
+    else:
+        author_role = "Citizen"
+        author_name = body.author_name.strip() or "Citizen"
+
+    comment = db.add_complaint_comment(complaint_id, author_role, author_name[:60], text)
+    updated = db.get_complaint(complaint_id, include_private=False)
+    return ok_response(
+        {
+            "comment": comment,
+            "comment_count": updated["comment_count"] if updated else 1,
+        },
+        status_code=201,
+    )
 
 
 @app.post("/api/complaints/{complaint_id}/verify")

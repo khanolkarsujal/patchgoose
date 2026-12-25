@@ -613,10 +613,24 @@
         copyComplaintLink(c.id);
       });
 
+      const commentBtn = document.createElement("button");
+      commentBtn.type = "button";
+      commentBtn.className = "share-pill";
+      commentBtn.setAttribute("aria-label", "Comments");
+      commentBtn.appendChild(msIcon("comment", "ms-18"));
+      const commentCountSpan = document.createElement("span");
+      commentCountSpan.setAttribute("data-comment-count-for", String(c.id));
+      commentCountSpan.textContent = String(c.comment_count ?? 0);
+      commentBtn.appendChild(commentCountSpan);
+      commentBtn.addEventListener("click", function () {
+        openDetailModal(c.id);
+      });
+
       leftActions.appendChild(honkBtn);
       if (waPicker) leftActions.appendChild(waPicker);
       leftActions.appendChild(waBtn);
       leftActions.appendChild(copyBtn);
+      leftActions.appendChild(commentBtn);
 
       const detailBtn = document.createElement("button");
       detailBtn.type = "button";
@@ -1590,6 +1604,133 @@
         });
         stack.appendChild(ul);
       }
+
+      // Comments Thread
+      const commentsBox = document.createElement("div");
+      commentsBox.className = "comments-section";
+
+      const commentsTitle = document.createElement("strong");
+      commentsTitle.textContent = "Comments (" + (c.comment_count ?? 0) + ")";
+      commentsBox.appendChild(commentsTitle);
+
+      const commentsNotice = document.createElement("div");
+      commentsNotice.className = "notice";
+      commentsNotice.hidden = true;
+      commentsBox.appendChild(commentsNotice);
+
+      const commentsList = document.createElement("ul");
+      commentsList.className = "comments-list";
+      commentsBox.appendChild(commentsList);
+
+      function appendCommentItem(cm) {
+        const li = document.createElement("li");
+        li.className = "comment-item";
+        const meta = document.createElement("div");
+        meta.className = "comment-meta";
+        const who = document.createElement("strong");
+        who.textContent = cm.author_name || "Citizen";
+        const role = document.createElement("span");
+        role.className = "badge";
+        role.textContent = cm.author_role || "Citizen";
+        const ts = document.createElement("span");
+        ts.className = "muted mono";
+        ts.textContent = (cm.created_at || "").slice(0, 16).replace("T", " ");
+        meta.appendChild(who);
+        meta.appendChild(role);
+        meta.appendChild(ts);
+
+        const body = document.createElement("p");
+        body.className = "comment-body";
+        body.textContent = cm.body || "";
+
+        li.appendChild(meta);
+        li.appendChild(body);
+        commentsList.appendChild(li);
+      }
+
+      function setCommentCount(n) {
+        c.comment_count = n;
+        commentsTitle.textContent = "Comments (" + n + ")";
+        document.querySelectorAll('[data-comment-count-for="' + c.id + '"]').forEach(function (el) {
+          el.textContent = String(n);
+        });
+      }
+
+      fetch("/api/complaints/" + c.id + "/comments")
+        .then(function (r) { return r.json(); })
+        .then(function (p) {
+          if (!p || p.ok === false) return;
+          const items = (p.data && p.data.comments) || [];
+          if (items.length === 0) {
+            const empty = document.createElement("li");
+            empty.className = "muted";
+            empty.textContent = "No comments yet.";
+            commentsList.appendChild(empty);
+          } else {
+            items.forEach(appendCommentItem);
+          }
+          if (p.data && typeof p.data.comment_count === "number") {
+            setCommentCount(p.data.comment_count);
+          }
+        })
+        .catch(function () {
+          showNotice(commentsNotice, "Could not load comments.", "error");
+        });
+
+      const commentForm = document.createElement("form");
+      commentForm.className = "comment-form";
+
+      const nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.maxLength = 60;
+      nameInput.placeholder = "Your name (optional)";
+
+      const textInput = document.createElement("textarea");
+      textInput.rows = 2;
+      textInput.maxLength = 600;
+      textInput.required = true;
+      textInput.placeholder = "Add a comment or local update...";
+
+      const postBtn = document.createElement("button");
+      postBtn.type = "submit";
+      postBtn.className = "btn btn-primary btn-sm";
+      postBtn.textContent = "Post comment";
+
+      commentForm.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        const text = textInput.value.trim();
+        if (!text) return;
+        postBtn.disabled = true;
+        hideNotice(commentsNotice);
+        try {
+          const postRes = await fetch("/api/complaints/" + c.id + "/comments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ author_name: nameInput.value.trim(), body: text }),
+          });
+          const postPayload = await postRes.json();
+          if (!postRes.ok || !postPayload.ok) {
+            showNotice(commentsNotice, i18n.translateError(postPayload), "error");
+          } else {
+            if (commentsList.firstChild && commentsList.firstChild.className === "muted") {
+              commentsList.textContent = "";
+            }
+            appendCommentItem(postPayload.data.comment);
+            setCommentCount(postPayload.data.comment_count);
+            textInput.value = "";
+          }
+        } catch (err) {
+          showNotice(commentsNotice, i18n.t("err_network", { reason: err.message }), "error");
+        } finally {
+          postBtn.disabled = false;
+        }
+      });
+
+      commentForm.appendChild(nameInput);
+      commentForm.appendChild(textInput);
+      commentForm.appendChild(postBtn);
+      commentsBox.appendChild(commentForm);
+      stack.appendChild(commentsBox);
 
       bodyEl.appendChild(stack);
     } catch (err) {
