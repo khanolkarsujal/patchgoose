@@ -4,30 +4,30 @@ Update after every meaningful change.
 
 ## Current Phase
 
-- Not started
+- Prototype MVP Complete
 
 ## Current Goal
 
-- Unit 1: project setup and database.
+- Manual browser smoke test & demo video.
 
 ## Completed
 
-- None yet.
+- Setup, SQLite schema (`db.py`), business rules (`rules.py`), and FastAPI serving `static/` (`main.py`).
+- Report form with JPEG/PNG photo upload (max 5 MB) and Leaflet map pin / geolocation.
+- Leaflet map, complaint cards, status filters, and detail modal with before/after photos and timeline.
+- 50 m same-category duplicate check and 1-per-browser support button.
+- Admin queue (`/admin`) sorted by honk level, protected by `ADMIN_KEY` (`X-Admin-Key`), with assignee and "after" photo upload.
+- On-site verification ("Fixed" / "Still broken") with server-side 100 m distance enforcement and reopen honk-level boost.
+- Labelled sample data seeding (`is_sample = true`) and `tests/test_rules.py` (5/5 passing).
+- Expanded civic categories (`drainage_flooding`, `broken_sidewalks`, `traffic_signals`, `illegal_dumping`, and `other` with custom input), AI Write description button (`POST /api/ai/describe` via `GEMINI_API_KEY`), and multi-language Indian UI (`en`, `hi`, `mr`, `ta`, `te`, `kn`, `bn`).
 
 ## In Progress
 
-- None yet.
+- None.
 
 ## Next Up
 
-1. Setup, schema, FastAPI serving `static/`.
-2. Report form with photo and map pin.
-3. Map and complaint list.
-4. Duplicate check and support button.
-5. Admin assign and "after" photo.
-6. On-site verification and reopen.
-7. Honk level, sample data, styling.
-8. Test, README, demo video.
+1. Manual browser walkthrough (`uvicorn main:app`) and demo video.
 
 ## Open Questions
 
@@ -42,4 +42,4 @@ Update after every meaningful change.
 ## Session Notes
 
 - Round 1 deadline: 25 December 2026.
-- Added `static/whatsapp.js`, minimal `static/index.html`, `static/styles.css`, and `static/app.js` on `saad` with `en`/`hi`/`mr` WhatsApp forwarding and Leaflet `renderHotspots` layer.
+- Added `static/whatsapp.js`, wired WhatsApp forwarding (`en`/`hi`/`mr`) on complaint cards/details and Leaflet `renderHotspots` layer on `saad`.
