@@ -7,3 +7,9 @@
 - `role-verifier.jpg`: File:Smart pole in Vizag.jpg (https://commons.wikimedia.org/wiki/File:Smart_pole_in_Vizag.jpg) — License: CC BY-SA 4.0
 - `role-super-admin.jpg`: File:Smart Post Vizag.jpg (https://commons.wikimedia.org/wiki/File:Smart_Post_Vizag.jpg) — License: CC BY-SA 3.0
 - `role-departments.jpg`: File:Suryapet Municipality Tractor.jpg (https://commons.wikimedia.org/wiki/File:Suryapet_Municipality_Tractor.jpg) — License: CC BY-SA 3.0
+- `cat-potholes.jpg`: File:Potholes in Bengaluru road.jpg (https://commons.wikimedia.org/wiki/File:Potholes_in_Bengaluru_road.jpg) — License: CC0
+- `cat-garbage.jpg`: File:Jangammet Garbage Issue.jpg (https://commons.wikimedia.org/wiki/File:Jangammet_Garbage_Issue.jpg) — License: CC0
+- `cat-water_leaks.jpg`: File:Water pipe repair, Ursynow.jpg (https://commons.wikimedia.org/wiki/File:Water_pipe_repair,_Ursynow.jpg) — License: CC BY-SA 4.0
+- `cat-broken_streetlights.jpg`: File:Street light off.jpg (https://commons.wikimedia.org/wiki/File:Street_light_off.jpg) — License: CC BY-SA 4.0
+- `cat-drainage.jpg`: File:Street Drain, Holy Cross, New Orleans.jpg (https://commons.wikimedia.org/wiki/File:Street_Drain,_Holy_Cross,_New_Orleans.jpg) — License: CC BY-SA 4.0
+- `cat-other.jpg`: File:Road construction vehicle, Bangalore (2025).jpg (https://commons.wikimedia.org/wiki/File:Road_construction_vehicle,_Bangalore_(2025).jpg) — License: CC BY-SA 4.0

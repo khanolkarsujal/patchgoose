@@ -179,7 +179,7 @@
   function categoryImageUrl(cat) {
     const allowed = ["potholes", "garbage", "water_leaks", "broken_streetlights", "drainage", "other"];
     const key = allowed.includes(cat) ? cat : "other";
-    return "/static/images/cat-" + key + ".svg";
+    return "/static/images/cat-" + key + ".jpg";
   }
 
   function complaintImageSrc(c) {

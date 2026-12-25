@@ -598,7 +598,7 @@
 
       const allowedCats = ["potholes", "garbage", "water_leaks", "broken_streetlights", "drainage", "other"];
       const catKey = allowedCats.includes(c.category) ? c.category : "other";
-      const thumbSrc = c.before_photo || c.after_photo || "/static/images/cat-" + catKey + ".svg";
+      const thumbSrc = c.before_photo || c.after_photo || "/static/images/cat-" + catKey + ".jpg";
       const thumbLink = document.createElement("a");
       thumbLink.href = thumbSrc;
       thumbLink.target = "_blank";
