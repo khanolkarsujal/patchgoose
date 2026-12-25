@@ -33,6 +33,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -43,6 +44,7 @@ body {
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 a {
@@ -54,9 +56,12 @@ a:hover {
   text-decoration: underline;
 }
 
+main,
 .container {
   width: 100%;
   max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
   margin: 0 auto;
   padding: 0 24px 48px;
 }
@@ -588,13 +593,13 @@ a:hover {
 /* Cards */
 .cards-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 @media (min-width: 720px) {
   .cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
   }
 }
 
@@ -606,6 +611,9 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .card-header {
@@ -674,6 +682,30 @@ a:hover {
   margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid var(--border-default);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.card-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wa-ward-picker {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 180px;
+}
+
+.wa-ward-picker .lang-select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 /* Modals */
