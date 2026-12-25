@@ -1274,3 +1274,169 @@ th {
   display: block;
   flex-shrink: 0;
 }
+
+/* =========================================================
+   Smooth Motion System (Vanilla CSS + JS, GPU-composited)
+   ========================================================= */
+:root {
+  --pg-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --pg-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --pg-dur-fast: 160ms;
+  --pg-dur-med: 320ms;
+  --pg-dur-slow: 480ms;
+}
+
+@keyframes pgPageFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pgFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pgModalPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes pgBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+body.pg-page-enter main {
+  animation: pgPageFade var(--pg-dur-med) var(--pg-ease-out) both;
+}
+
+/* Scroll & staggered entrance reveals */
+.pg-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity var(--pg-dur-slow) var(--pg-ease-out) var(--pg-delay, 0ms),
+    transform var(--pg-dur-slow) var(--pg-ease-spring) var(--pg-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.pg-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+/* Dynamic tab / section transitions */
+.pg-panel-enter {
+  animation: pgFadeUp var(--pg-dur-med) var(--pg-ease-spring) both;
+}
+
+/* Smooth modal backdrop & dialog entrance */
+.modal-backdrop.pg-panel-enter {
+  animation: pgPageFade var(--pg-dur-fast) var(--pg-ease-out) both;
+}
+
+.modal-backdrop.pg-panel-enter .modal {
+  animation: pgModalPop 280ms var(--pg-ease-spring) both;
+}
+
+/* Animated bar fills (GPU transform only) */
+.bar-fill {
+  transform-origin: left center;
+}
+
+.bar-fill.pg-bar-animate {
+  animation: pgBarGrow 540ms var(--pg-ease-spring) both;
+}
+
+/* Subtle interactive hover & press effects */
+.btn,
+.nav-link,
+.municipal-nav-btn,
+.filter-pill,
+.location-tap-pill,
+.role-card,
+.card,
+.stat-card,
+.sidebar-item,
+.complaint-card-media img,
+.card-ba-pane img,
+.admin-thumb {
+  transition:
+    transform var(--pg-dur-fast) var(--pg-ease-spring),
+    background-color var(--pg-dur-fast) ease,
+    border-color var(--pg-dur-fast) ease,
+    color var(--pg-dur-fast) ease,
+    box-shadow var(--pg-dur-fast) ease,
+    opacity var(--pg-dur-fast) ease;
+}
+
+.btn:hover:not(:disabled),
+.location-tap-pill:hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+.btn:active:not(:disabled),
+.location-tap-pill:active,
+.municipal-nav-btn:active,
+.filter-pill:active {
+  transform: translate3d(0, 0, 0) scale(0.98);
+}
+
+.role-card:hover,
+.stat-card:hover,
+.sidebar-item:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 6px 18px rgba(28, 26, 23, 0.06);
+}
+
+.card:hover {
+  box-shadow: 0 8px 22px rgba(28, 26, 23, 0.06);
+}
+
+.complaint-card-media:hover img,
+.card-ba-pane:hover img,
+.admin-thumb:hover {
+  transform: scale(1.03);
+}
+
+.municipal-nav-btn:hover {
+  transform: translate3d(3px, 0, 0);
+}
+
+/* Accessibility: respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .pg-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
