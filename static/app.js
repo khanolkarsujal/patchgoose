@@ -44,6 +44,13 @@
     return span;
   }
 
+  function unwrapData(payload) {
+    if (payload && typeof payload === "object" && Object.prototype.hasOwnProperty.call(payload, "data")) {
+      return payload.data;
+    }
+    return payload;
+  }
+
   function getBrowserId() {
     let id = localStorage.getItem("patchgoose_browser_id");
     if (!id) {
@@ -663,15 +670,16 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ browser_id: getBrowserId() }),
       });
-      const data = await res.json();
+      const raw = await res.json();
       if (!res.ok) {
         if (!alreadyLocal) {
           btn.classList.remove("is-honked");
           labelSpan.textContent = "Honk · " + prevHonk;
         }
-        showToast(i18n.translateError(data), "error");
+        showToast(i18n.translateError(raw), "error");
         return;
       }
+      const data = unwrapData(raw) || {};
 
       honkedSet.add(c.id);
       saveHonkedSet(honkedSet);
@@ -762,11 +770,12 @@
 
     try {
       const res = await fetch("/api/complaints?" + params.toString());
-      const data = await res.json();
+      const raw = await res.json();
       if (!res.ok) {
-        showToast(i18n.translateError(data), "error");
+        showToast(i18n.translateError(raw), "error");
         return;
       }
+      const data = unwrapData(raw);
       allComplaints = Array.isArray(data) ? data : [];
       renderFeed();
       renderTopHonked();
@@ -803,7 +812,8 @@
     try {
       const res = await fetch("/api/notifications");
       if (!res.ok) return;
-      notifications = await res.json();
+      const data = unwrapData(await res.json());
+      notifications = Array.isArray(data) ? data : [];
       updateAlertBadges();
     } catch (_e) {
       // Ignore
@@ -1084,9 +1094,18 @@
     const initLat = prefillLat ?? (userGps ? userGps.lat : publicConfig.default_lat);
     const initLng = prefillLng ?? (userGps ? userGps.lng : publicConfig.default_lng);
 
-    mapAdapter.initPickerMap("picker-map", initLat, initLng, function (lat, lng, addr) {
-      setPickerCoords(lat, lng, addr);
-    });
+    mapAdapter.initPickerMap(
+      "picker-map",
+      "place-search-input",
+      {
+        google_maps_api_key: publicConfig.google_maps_api_key,
+        default_lat: initLat,
+        default_lng: initLng,
+      },
+      function (lat, lng, addr) {
+        setPickerCoords(lat, lng, addr);
+      }
+    );
     setPickerCoords(initLat, initLng);
 
     if (prefillLat == null && prefillLng == null) {
@@ -1139,8 +1158,9 @@
             "&lng=" +
             encodeURIComponent(lng)
         );
-        const dupData = await dupRes.json();
-        if (dupRes.ok && dupData.duplicate) {
+        const dupRaw = await dupRes.json();
+        const dupData = unwrapData(dupRaw);
+        if (dupRes.ok && dupData && dupData.duplicate) {
           pendingDupId = dupData.duplicate.id;
           document.getElementById("duplicate-text").textContent = i18n.t("duplicate_found", {
             category: i18n.categoryLabel(category),
@@ -1181,12 +1201,12 @@
         method: "POST",
         body: fd,
       });
-      const data = await res.json();
+      const raw = await res.json();
       if (!res.ok) {
-        const msg = i18n.translateError(data);
+        const msg = i18n.translateError(raw);
         if (
-          data &&
-          ["camera_required", "invalid_image", "security_blocked_input"].includes(data.error_code)
+          raw &&
+          ["camera_required", "invalid_image", "security_blocked_input"].includes(raw.error_code)
         ) {
           showSecurityAlert(msg);
         } else {
@@ -1195,6 +1215,7 @@
         submitBtn.disabled = false;
         return;
       }
+      const data = unwrapData(raw) || {};
 
       document.getElementById("report-form").reset();
       capturedPhotoBlob = null;
@@ -1222,11 +1243,12 @@
 
     try {
       const res = await fetch("/api/complaints/" + id);
-      const c = await res.json();
+      const raw = await res.json();
       if (!res.ok) {
-        bodyEl.textContent = i18n.translateError(c);
+        bodyEl.textContent = i18n.translateError(raw);
         return;
       }
+      const c = unwrapData(raw);
 
       titleEl.textContent = "#" + c.id + " · " + i18n.categoryLabel(c.category);
       bodyEl.textContent = "";
@@ -1460,7 +1482,8 @@
     try {
       const res = await fetch("/api/auth/me");
       if (res.ok) {
-        currentUser = await res.json();
+        const data = unwrapData(await res.json());
+        currentUser = data && data.user !== undefined ? data.user : data;
       } else {
         currentUser = null;
       }
@@ -1749,18 +1772,16 @@
     try {
       const cfgRes = await fetch("/api/config/public");
       if (cfgRes.ok) {
-        publicConfig = await cfgRes.json();
+        const cfgData = unwrapData(await cfgRes.json());
+        if (cfgData && typeof cfgData === "object") {
+          publicConfig = cfgData;
+        }
       }
     } catch (_e) {
       // Use defaults
     }
 
-    await mapAdapter.initMainMap(
-      "map",
-      publicConfig.google_maps_api_key,
-      publicConfig.default_lat,
-      publicConfig.default_lng
-    );
+    await mapAdapter.initMainMap("map", publicConfig);
 
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
