@@ -23,7 +23,7 @@ Patchgoose is a web app for reporting civic problems (potholes, garbage, broken 
 
 ### Citizen
 
-- Report form, map, complaint detail page, support button, verify buttons.
+- Report form (with expanded civic categories + custom "Other", AI-assisted description writer via Gemini API, and Indian multi-language UI), map, complaint detail page, support button, verify buttons.
 - Status timeline for each complaint.
 
 ### Admin

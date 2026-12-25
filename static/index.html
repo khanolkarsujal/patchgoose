@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patchgoose — Civic Issue Verification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <a href="/" class="brand">Patchgoose</a>
+      <a href="/admin" class="nav-link" data-i18n="nav_admin">Admin</a>
+      <select id="lang-select" aria-label="Language" style="padding:5px 10px; border-radius:999px; border:1px solid var(--border-default); background:var(--bg-surface); font-size:13px;">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी (Hindi)</option>
+        <option value="mr">मराठी (Marathi)</option>
+        <option value="ta">தமிழ் (Tamil)</option>
+        <option value="te">తెలుగు (Telugu)</option>
+        <option value="kn">ಕನ್ನಡ (Kannada)</option>
+        <option value="bn">বাংলা (Bengali)</option>
+      </select>
+    </div>
+    <button id="open-report-btn" class="btn btn-primary" type="button">
+      <i data-lucide="plus" class="icon-btn"></i>
+      <span data-i18n="report_btn">Report a problem</span>
+    </button>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1 class="hero-title" data-i18n="hero_title">Fixes stay open until you confirm them.</h1>
+      <p class="hero-subtitle" data-i18n="hero_subtitle">
+        Report potholes, garbage, broken streetlights, or water leaks in under a minute.
+        A complaint only closes when someone on-site verifies the fix.
+      </p>
+      <button id="hero-report-btn" class="btn btn-primary" type="button">
+        <i data-lucide="map-pin" class="icon-btn"></i>
+        <span data-i18n="report_btn">Report a problem</span>
+      </button>
+    </section>
+
+    <div id="global-status" class="notice" hidden></div>
+
+    <section class="map-card" aria-label="Complaints Map">
+      <div id="map"></div>
+    </section>
+
+    <section>
+      <div class="filter-bar">
+        <h2 class="section-title" style="margin:0;" data-i18n="complaints_heading">Complaints</h2>
+        <div class="filter-pills" id="status-filters">
+          <button type="button" class="btn btn-sm pill-active" data-status="" data-i18n="filter_all">All</button>
+          <button type="button" class="btn btn-sm" data-status="Open" data-i18n="status_open">Open</button>
+          <button type="button" class="btn btn-sm" data-status="Assigned" data-i18n="status_assigned">Assigned</button>
+          <button type="button" class="btn btn-sm" data-status="Awaiting verification" data-i18n="status_awaiting">Awaiting verification</button>
+          <button type="button" class="btn btn-sm" data-status="Closed" data-i18n="status_closed">Closed</button>
+        </div>
+      </div>
+      <div id="complaints-list" class="cards-grid"></div>
+    </section>
+  </main>
+
+  <!-- Report Modal -->
+  <div id="report-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+      <div class="modal-header">
+        <h2 id="report-modal-title" class="modal-title" data-i18n="report_btn">Report a problem</h2>
+        <button id="close-report-btn" class="btn btn-sm" type="button" data-i18n="close_btn">Close</button>
+      </div>
+
+      <div id="report-error" class="notice notice-error" hidden></div>
+
+      <div id="duplicate-box" class="notice" hidden>
+        <p id="duplicate-text" style="margin:0 0 10px;"></p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="support-dup-btn" class="btn btn-primary btn-sm" type="button" data-i18n="support_existing">Support existing</button>
+          <button id="ignore-dup-btn" class="btn btn-sm" type="button" data-i18n="submit_anyway">Submit new anyway</button>
+        </div>
+      </div>
+
+      <form id="report-form" class="form-stack">
+        <div class="field">
+          <label for="rep-category" data-i18n="label_category">Category</label>
+          <select id="rep-category" name="category" required>
+            <option value="potholes" data-i18n="cat_potholes">Potholes</option>
+            <option value="garbage" data-i18n="cat_garbage">Garbage</option>
+            <option value="broken_streetlights" data-i18n="cat_broken_streetlights">Broken Streetlights</option>
+            <option value="water_leaks" data-i18n="cat_water_leaks">Water Leaks</option>
+            <option value="drainage_flooding" data-i18n="cat_drainage_flooding">Drainage / Flooding</option>
+            <option value="broken_sidewalks" data-i18n="cat_broken_sidewalks">Broken Sidewalks</option>
+            <option value="traffic_signals" data-i18n="cat_traffic_signals">Traffic Signals</option>
+            <option value="illegal_dumping" data-i18n="cat_illegal_dumping">Illegal Dumping</option>
+            <option value="other" data-i18n="cat_other">Other</option>
+          </select>
+        </div>
+
+        <div class="field" id="custom-category-field" hidden>
+          <label for="rep-custom-category" data-i18n="label_custom_category">Custom category</label>
+          <input id="rep-custom-category" name="custom_category" type="text" maxlength="40" data-i18n-placeholder="ph_custom_category" placeholder="e.g. Stray cattle, Open manhole" />
+        </div>
+
+        <div class="field">
+          <label for="rep-severity" data-i18n="label_severity">Severity (1 = minor, 5 = urgent)</label>
+          <select id="rep-severity" name="severity" required>
+            <option value="1" data-i18n="sev_1">1 — Minor</option>
+            <option value="2" data-i18n="sev_2">2 — Low</option>
+            <option value="3" selected data-i18n="sev_3">3 — Moderate</option>
+            <option value="4" data-i18n="sev_4">4 — High</option>
+            <option value="5" data-i18n="sev_5">5 — Urgent</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <label for="rep-description" data-i18n="label_description">Description</label>
+            <button id="ai-describe-btn" class="btn btn-sm" type="button" data-i18n="ai_write_btn">AI Write</button>
+          </div>
+          <textarea id="rep-description" name="description" rows="3" data-i18n-placeholder="ph_description" placeholder="What is broken and where exactly? (Or type brief notes and click AI Write)" required></textarea>
+        </div>
+
+        <div class="field">
+          <label for="rep-photo" data-i18n="label_photo">Before photo (JPEG or PNG, max 5 MB)</label>
+          <input id="rep-photo" name="photo" type="file" accept="image/jpeg,image/png" required />
+        </div>
+
+        <div class="field">
+          <label data-i18n="label_pin">Location pin (click map or use your location)</label>
+          <div style="display:flex; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+            <button id="use-my-loc-btn" class="btn btn-sm" type="button">
+              <i data-lucide="crosshair" class="icon-inline"></i>
+              <span data-i18n="use_my_loc">Use my location</span>
+            </button>
+          </div>
+          <div id="picker-map"></div>
+          <div class="coord-row" style="margin-top:6px;">
+            <input id="rep-lat" name="lat" type="number" step="any" data-i18n-placeholder="ph_lat" placeholder="Latitude" required />
+            <input id="rep-lng" name="lng" type="number" step="any" data-i18n-placeholder="ph_lng" placeholder="Longitude" required />
+          </div>
+        </div>
+
+        <button id="submit-report-btn" class="btn btn-primary" type="submit" data-i18n="submit_btn">Submit complaint</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="detail-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <div class="modal-header">
+        <h2 id="detail-title" class="modal-title" data-i18n="detail_title">Complaint</h2>
+        <button id="close-detail-btn" class="btn btn-sm" type="button" data-i18n="close_btn">Close</button>
+      </div>
+      <div id="detail-body"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

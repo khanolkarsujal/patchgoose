@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patchgoose Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <a href="/" class="brand">Patchgoose</a>
+      <span class="badge">Admin</span>
+    </div>
+    <a href="/" class="btn btn-sm">Citizen view</a>
+  </header>
+
+  <main class="container">
+    <h1 class="section-title">Admin Queue (Sorted by Honk Level)</h1>
+    <p class="muted">Assign complaints and upload an "after" photo to send them for on-site verification.</p>
+
+    <div class="admin-auth-bar">
+      <label for="admin-key-input" style="font-size:14px; font-weight:500;">Admin key</label>
+      <input id="admin-key-input" type="password" placeholder="Enter ADMIN_KEY" />
+      <button id="load-admin-btn" class="btn btn-primary btn-sm" type="button">Load queue</button>
+      <span class="muted" style="font-size:13px;">Default dev key: <code class="mono">patchgoose-demo</code></span>
+    </div>
+
+    <div id="admin-status" class="notice" hidden></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID &amp; Status</th>
+            <th>Complaint</th>
+            <th>Honk Level</th>
+            <th>Assign &amp; After Photo</th>
+          </tr>
+        </thead>
+        <tbody id="admin-tbody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="/static/admin.js"></script>
+</body>
+</html>
