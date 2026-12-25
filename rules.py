@@ -27,17 +27,20 @@ ALLOWED_STATUSES: tuple[str, ...] = (
     "Assigned",
     "Awaiting verification",
     "Closed",
+    "Rejected",
 )
 
 ALLOWED_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "Open": ("Assigned",),
-    "Assigned": ("Awaiting verification",),
-    "Awaiting verification": ("Closed", "Open"),
+    "Open": ("Assigned", "Rejected"),
+    "Assigned": ("Awaiting verification", "Rejected"),
+    "Awaiting verification": ("Closed", "Open", "Rejected"),
     "Closed": (),
+    "Rejected": (),
 }
 
 DUPLICATE_RADIUS_M: float = 50.0
 VERIFY_RADIUS_M: float = 100.0
+REPORT_RADIUS_M: float = 200.0
 MAX_PHOTO_BYTES: int = 5 * 1024 * 1024
 ALLOWED_PHOTO_TYPES: dict[str, str] = {
     "image/jpeg": ".jpg",
@@ -111,7 +114,7 @@ def find_nearby_duplicate(
     closest_dist = float("inf")
 
     for item in complaints:
-        if item.get("status") == "Closed":
+        if item.get("status") in ("Closed", "Rejected"):
             continue
         if item.get("category") != target_category:
             continue
@@ -152,6 +155,24 @@ def compute_honk_breakdown(
 
 def can_transition(current_status: str, new_status: str) -> bool:
     return new_status in ALLOWED_TRANSITIONS.get(current_status, ())
+
+
+def validate_report_proximity(
+    issue_lat: float,
+    issue_lng: float,
+    reporter_lat: float,
+    reporter_lng: float,
+    max_distance_m: float = REPORT_RADIUS_M,
+) -> float:
+    i_lat, i_lng = validate_coordinates(issue_lat, issue_lng)
+    r_lat, r_lng = validate_coordinates(reporter_lat, reporter_lng)
+    distance = haversine_meters(i_lat, i_lng, r_lat, r_lng)
+    if distance > max_distance_m:
+        raise ValueError(
+            f"You must be within {int(max_distance_m)} m of the issue location to report "
+            f"(currently {round(distance, 1)} m away)."
+        )
+    return round(distance, 1)
 
 
 def validate_verification_eligibility(

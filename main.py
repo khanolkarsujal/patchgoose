@@ -232,6 +232,20 @@ class CreateDepartmentBody(BaseModel):
     description: str = Field(default="", max_length=240)
 
 
+class DemoLoginBody(BaseModel):
+    role: str = Field(default="admin", max_length=64)
+
+
+class RejectBody(BaseModel):
+    reason: str = Field(default="False Report", max_length=500)
+
+
+class CityNoticeBody(BaseModel):
+    title: str = Field(default="City Notice", max_length=140)
+    message: str = Field(default="", max_length=1000)
+    is_active: bool = Field(default=True)
+
+
 # --- Page Routes ---
 
 
@@ -263,6 +277,7 @@ def api_public_config() -> JSONResponse:
             "default_lng": settings.default_lng,
             "duplicate_radius_m": rules.DUPLICATE_RADIUS_M,
             "verify_radius_m": rules.VERIFY_RADIUS_M,
+            "report_radius_m": rules.REPORT_RADIUS_M,
             "max_photo_bytes": settings.max_photo_bytes,
             "max_video_bytes": settings.max_video_bytes,
             "require_camera_only": settings.require_camera_only,
@@ -382,6 +397,57 @@ def api_login(request: Request, body: LoginBody) -> JSONResponse:
     )
 
     response = ok_response({"user": user})
+    _set_session_cookie(response, raw_token)
+    return response
+
+
+@app.post("/api/auth/demo-login")
+def api_demo_login(request: Request, body: DemoLoginBody | None = None) -> JSONResponse:
+    ip = _client_ip(request)
+    requested = (body.role if body else "admin").strip().lower()
+    if requested in ("admin", "municipal corporation admin", "super admin"):
+        demo_username = "demo_admin"
+        target_role = "Municipal Corporation Admin"
+        full_name = "Municipal Admin (Demo)"
+        dept_id: int | None = None
+    elif requested in ("officer", "department officer", "road crew officer"):
+        demo_username = "demo_officer"
+        target_role = "Department Officer"
+        full_name = "Road Crew Officer (Demo)"
+        depts = db.list_departments(active_only=True)
+        dept_id = int(depts[0]["id"]) if depts else None
+    else:
+        return error_response(
+            "Invalid demo role. Use 'admin' or 'officer'.",
+            status_code=400,
+            error_code="validation_error",
+        )
+
+    existing = db.get_user_by_username(demo_username)
+    if existing is None:
+        safe_user = db.create_user(
+            username=demo_username,
+            full_name=full_name,
+            email=f"{demo_username}@patchgoose.local",
+            password_hash=auth.hash_password(secrets.token_urlsafe(24)),
+            role=target_role,
+            department_id=dept_id,
+        )
+    else:
+        if not existing.get("is_active"):
+            db.update_user_role_or_status(int(existing["id"]), is_active=True)
+        safe_user = db.get_user_by_id(int(existing["id"]))
+
+    assert safe_user is not None
+    safe_user["role"] = auth.canonical_role(str(safe_user["role"]))
+    raw_token, _expires_at = auth.create_user_session(int(safe_user["id"]), client_ip=ip)
+    audit.record_audit(
+        action="demo_login_success",
+        actor=safe_user,
+        detail=f"1-click demo login as {safe_user['role']}",
+        ip_address=ip,
+    )
+    response = ok_response({"user": safe_user})
     _set_session_cookie(response, raw_token)
     return response
 
@@ -592,6 +658,8 @@ async def api_create_complaint(
     description: str = Form(...),
     lat: float = Form(...),
     lng: float = Form(...),
+    reporter_lat: float | None = Form(None),
+    reporter_lng: float | None = Form(None),
     title: str | None = Form(None),
     address_text: str | None = Form(None),
     browser_id: str | None = Form(None),
@@ -619,10 +687,38 @@ async def api_create_complaint(
         )
         return limited
 
+    browser_seed = (browser_id or "").strip() or (
+        f"user:{user['id']}" if user else f"ip:{ip}"
+    )
+    browser_hash = security.hash_identifier(browser_seed, settings.session_secret)
+    cooldown = db.get_active_browser_cooldown(browser_hash)
+    if cooldown is not None:
+        audit.record_audit(
+            action="complaint_blocked_cooldown",
+            actor=user,
+            detail=f"Blocked by 24h cooldown ({cooldown['reason']})",
+            ip_address=ip,
+        )
+        return error_response(
+            f"Reporting paused for 24 hours ({cooldown['reason']}). Try again after {cooldown['expires_at']}.",
+            status_code=429,
+            error_code="reporting_cooldown",
+        )
+
     try:
         valid_cat = rules.validate_category(category)
         valid_sev = rules.validate_severity(severity)
         v_lat, v_lng = rules.validate_coordinates(lat, lng)
+        if (reporter_lat is None) != (reporter_lng is None):
+            raise ValueError("Both reporter_lat and reporter_lng must be provided together.")
+        if reporter_lat is not None and reporter_lng is not None:
+            rules.validate_report_proximity(
+                v_lat,
+                v_lng,
+                reporter_lat,
+                reporter_lng,
+                rules.REPORT_RADIUS_M,
+            )
         clean_desc = _check_safe_text(description.strip(), "description")
         if not clean_desc:
             raise ValueError("Description is required.")
@@ -649,7 +745,10 @@ async def api_create_complaint(
         msg = str(exc)
         err_code = "validation_error"
         audit_action = "security_blocked_input"
-        if "live camera captures or original camera" in msg:
+        if "within 200 m" in msg:
+            err_code = "proximity_error"
+            audit_action = "complaint_blocked_proximity"
+        elif "live camera captures or original camera" in msg:
             err_code = "camera_required"
             audit_action = "security_blocked_upload"
         elif "live camera video" in msg:
@@ -671,10 +770,6 @@ async def api_create_complaint(
         )
         return error_response(msg, status_code=400, error_code=err_code)
 
-    browser_seed = (browser_id or "").strip() or (
-        f"user:{user['id']}" if user else f"ip:{ip}"
-    )
-    browser_hash = security.hash_identifier(browser_seed, settings.session_secret)
     one_hour_ago = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
     existing_rows, recent_count = db.list_recent_complaints_for_anomaly(
         browser_hash=browser_hash,
@@ -993,6 +1088,7 @@ async def api_admin_assign(
     assignee: str = Form(...),
     department_id: int | None = Form(None),
     progress_note: str = Form(""),
+    gov_note: str = Form(""),
     capture_source: str | None = Form(None),
     after_photo: UploadFile | None = File(None),
 ) -> JSONResponse:
@@ -1056,6 +1152,7 @@ async def api_admin_assign(
         assignee=clean_assignee,
         department_id=department_id,
         progress_note=progress_note,
+        gov_note=gov_note,
         after_photo=after_path,
         after_photo_phash=after_phash,
     )
@@ -1070,6 +1167,102 @@ async def api_admin_assign(
         ip_address=_client_ip(request),
     )
     return ok_response(updated)
+
+
+@app.post("/api/admin/complaints/{complaint_id}/reject")
+def api_admin_reject(
+    request: Request,
+    complaint_id: int,
+    body: RejectBody | None = None,
+) -> JSONResponse:
+    user, auth_err = _require_role(
+        request,
+        ("Department Officer", "Municipal Corporation Admin", "Super Admin"),
+    )
+    if auth_err is not None:
+        return auth_err
+    assert user is not None
+
+    existing = db.get_complaint(complaint_id, include_private=True)
+    if existing is None:
+        return error_response("Complaint not found.", status_code=404, error_code="not_found")
+    if not rules.can_transition(existing["status"], "Rejected"):
+        return error_response(
+            f"Cannot reject complaint in '{existing['status']}' status.",
+            status_code=400,
+            error_code="invalid_transition",
+        )
+    if user["role"] == "Department Officer" and user.get("department_id") is not None:
+        if existing.get("department_id") not in (None, int(user["department_id"])):
+            return error_response(
+                "You can only reject complaints assigned to your department.",
+                status_code=403,
+                error_code="forbidden",
+            )
+
+    raw_reason = body.reason if body else "False Report"
+    try:
+        clean_reason = _check_safe_text(raw_reason.strip() or "False Report", "reason")
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400, error_code="security_blocked_input")
+
+    updated = db.reject_complaint(
+        complaint_id,
+        reason=clean_reason,
+        actor_name=f"{user['role']} ({user['username']})",
+        cooldown_hours=24,
+        created_by=int(user["id"]),
+    )
+    assert updated is not None
+    audit.record_audit(
+        action="complaint_rejected",
+        actor=user,
+        complaint_id=complaint_id,
+        old_status=existing["status"],
+        new_status="Rejected",
+        detail=f"Dismissed as {clean_reason} (24h browser cooldown applied)",
+        ip_address=_client_ip(request),
+    )
+    return ok_response(updated)
+
+
+@app.get("/api/city-notice")
+def api_get_city_notice() -> JSONResponse:
+    return ok_response(db.get_active_city_notice())
+
+
+@app.post("/api/city-notice")
+def api_post_city_notice(request: Request, body: CityNoticeBody) -> JSONResponse:
+    user, auth_err = _require_role(
+        request,
+        ("Department Officer", "Municipal Corporation Admin", "Super Admin"),
+    )
+    if auth_err is not None:
+        return auth_err
+    assert user is not None
+
+    try:
+        clean_title = _check_safe_text(body.title.strip() or "City Notice", "title")
+        clean_msg = _check_safe_text(body.message.strip(), "message")
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400, error_code="security_blocked_input")
+
+    if body.is_active and not clean_msg:
+        return error_response("Notice message is required.", status_code=400, error_code="validation_error")
+
+    notice = db.set_city_notice(
+        title=clean_title,
+        message=clean_msg,
+        is_active=body.is_active,
+        created_by=int(user["id"]),
+    )
+    audit.record_audit(
+        action="city_notice_updated",
+        actor=user,
+        detail=f"Active={body.is_active}; Title={clean_title}",
+        ip_address=_client_ip(request),
+    )
+    return ok_response(notice)
 
 
 @app.post("/api/admin/complaints/{complaint_id}/progress")

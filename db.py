@@ -137,6 +137,7 @@ def init_db(db_path: str | None = None) -> None:
                 after_photo_phash TEXT,
                 address_text TEXT,
                 progress_note TEXT NOT NULL DEFAULT '',
+                gov_note TEXT NOT NULL DEFAULT '',
                 suspicious_flags TEXT NOT NULL DEFAULT '[]',
                 reporter_browser_hash TEXT,
                 reopen_count INTEGER NOT NULL DEFAULT 0,
@@ -216,6 +217,26 @@ def init_db(db_path: str | None = None) -> None:
                 FOREIGN KEY (complaint_id) REFERENCES complaints(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS city_notices (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL DEFAULT '',
+                message TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_by INTEGER,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS browser_cooldowns (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                browser_hash TEXT NOT NULL UNIQUE,
+                reason TEXT NOT NULL DEFAULT '',
+                expires_at TEXT NOT NULL,
+                created_by INTEGER,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_complaints_status_cat
                 ON complaints(status, category);
             CREATE INDEX IF NOT EXISTS idx_audit_logs_ts
@@ -240,6 +261,7 @@ def init_db(db_path: str | None = None) -> None:
         _ensure_column(conn, "complaints", "after_photo_phash", "TEXT")
         _ensure_column(conn, "complaints", "address_text", "TEXT")
         _ensure_column(conn, "complaints", "progress_note", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "complaints", "gov_note", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "complaints", "suspicious_flags", "TEXT NOT NULL DEFAULT '[]'")
         _ensure_column(conn, "complaints", "reporter_browser_hash", "TEXT")
 
@@ -291,6 +313,7 @@ def _enrich_complaint(
         "department_id": raw.get("department_id"),
         "department_name": dept_name,
         "progress_note": raw.get("progress_note") or "",
+        "gov_note": raw.get("gov_note") or "",
         "before_photo": raw.get("before_photo"),
         "before_video": raw.get("before_video"),
         "after_photo": raw.get("after_photo"),
@@ -345,6 +368,8 @@ def list_complaints(
     if status:
         clauses.append("c.status = ?")
         params.append(status)
+    if not include_private:
+        clauses.append("c.status != 'Rejected'")
     if category:
         clauses.append("c.category = ?")
         params.append(category)
@@ -545,11 +570,14 @@ def assign_complaint(
     assignee: str,
     department_id: int | None = None,
     progress_note: str = "",
+    gov_note: str = "",
     after_photo: str | None = None,
     after_photo_phash: str | None = None,
     db_path: str | None = None,
 ) -> dict[str, Any] | None:
     now_iso = datetime.now(timezone.utc).isoformat()
+    clean_progress = progress_note.strip()
+    clean_gov = gov_note.strip()
     with get_conn(db_path) as conn:
         row = conn.execute(
             "SELECT * FROM complaints WHERE id = ?", (complaint_id,)
@@ -563,14 +591,24 @@ def assign_complaint(
             SET assignee = ?,
                 department_id = COALESCE(?, department_id),
                 progress_note = CASE WHEN ? != '' THEN ? ELSE progress_note END,
+                gov_note = CASE WHEN ? != '' THEN ? ELSE gov_note END,
                 status = 'Assigned'
             WHERE id = ?
             """,
-            (assignee, department_id, progress_note.strip(), progress_note.strip(), complaint_id),
+            (
+                assignee,
+                department_id,
+                clean_progress,
+                clean_progress,
+                clean_gov,
+                clean_gov,
+                complaint_id,
+            ),
         )
         detail = f"Assigned to {assignee}"
-        if progress_note.strip():
-            detail += f" — {progress_note.strip()}"
+        note_for_detail = clean_gov or clean_progress
+        if note_for_detail:
+            detail += f" — {note_for_detail}"
         conn.execute(
             "INSERT INTO events (complaint_id, action, detail, created_at) VALUES (?, ?, ?, ?)",
             (complaint_id, "Assigned", detail, now_iso),
@@ -1422,6 +1460,168 @@ def apply_retention_policy(
     }
 
 
+def reject_complaint(
+    complaint_id: int,
+    reason: str = "False Report",
+    actor_name: str = "Admin",
+    cooldown_hours: int = 24,
+    created_by: int | None = None,
+    db_path: str | None = None,
+) -> dict[str, Any] | None:
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    clean_reason = reason.strip() or "False Report"
+    with get_conn(db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM complaints WHERE id = ?", (complaint_id,)
+        ).fetchone()
+        if row is None:
+            return None
+
+        conn.execute(
+            """
+            UPDATE complaints
+            SET status = 'Rejected',
+                gov_note = ?
+            WHERE id = ?
+            """,
+            (clean_reason, complaint_id),
+        )
+        conn.execute(
+            "INSERT INTO events (complaint_id, action, detail, created_at) VALUES (?, ?, ?, ?)",
+            (complaint_id, "Rejected", f"Dismissed by {actor_name}: {clean_reason}", now_iso),
+        )
+        _notify_complaint_owner(
+            conn,
+            complaint_id,
+            f"Complaint #{complaint_id} was dismissed ({clean_reason}).",
+            now_iso,
+        )
+
+        browser_hash = row["reporter_browser_hash"]
+        if browser_hash and cooldown_hours > 0:
+            expires_iso = (now + timedelta(hours=cooldown_hours)).isoformat()
+            conn.execute(
+                """
+                INSERT INTO browser_cooldowns (browser_hash, reason, expires_at, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(browser_hash) DO UPDATE SET
+                    reason = excluded.reason,
+                    expires_at = excluded.expires_at,
+                    created_by = excluded.created_by,
+                    created_at = excluded.created_at
+                """,
+                (browser_hash, clean_reason, expires_iso, created_by, now_iso),
+            )
+
+        updated = conn.execute(
+            "SELECT c.*, d.name AS department_name FROM complaints c LEFT JOIN departments d ON d.id = c.department_id WHERE c.id = ?",
+            (complaint_id,),
+        ).fetchone()
+        assert updated is not None
+        return _enrich_complaint(conn, updated, include_private=True)
+
+
+def set_browser_cooldown(
+    browser_hash: str,
+    hours: int = 24,
+    reason: str = "False Report",
+    created_by: int | None = None,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    expires_iso = (now + timedelta(hours=hours)).isoformat()
+    clean_reason = reason.strip() or "False Report"
+    with get_conn(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO browser_cooldowns (browser_hash, reason, expires_at, created_by, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(browser_hash) DO UPDATE SET
+                reason = excluded.reason,
+                expires_at = excluded.expires_at,
+                created_by = excluded.created_by,
+                created_at = excluded.created_at
+            """,
+            (browser_hash, clean_reason, expires_iso, created_by, now_iso),
+        )
+    return {
+        "browser_hash": browser_hash,
+        "reason": clean_reason,
+        "expires_at": expires_iso,
+        "created_at": now_iso,
+    }
+
+
+def get_active_browser_cooldown(
+    browser_hash: str,
+    db_path: str | None = None,
+) -> dict[str, Any] | None:
+    if not browser_hash:
+        return None
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_conn(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT id, browser_hash, reason, expires_at, created_at
+            FROM browser_cooldowns
+            WHERE browser_hash = ? AND expires_at > ?
+            """,
+            (browser_hash, now_iso),
+        ).fetchone()
+        return dict(row) if row is not None else None
+
+
+def get_active_city_notice(db_path: str | None = None) -> dict[str, Any] | None:
+    with get_conn(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT id, title, message, is_active, created_by, created_at
+            FROM city_notices
+            WHERE is_active = 1
+            ORDER BY id DESC
+            LIMIT 1
+            """
+        ).fetchone()
+        if row is None:
+            return None
+        data = dict(row)
+        data["is_active"] = bool(data["is_active"])
+        return data
+
+
+def set_city_notice(
+    *,
+    message: str,
+    title: str = "City Notice",
+    is_active: bool = True,
+    created_by: int | None = None,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    clean_title = title.strip() or "City Notice"
+    clean_message = message.strip()
+    with get_conn(db_path) as conn:
+        conn.execute("UPDATE city_notices SET is_active = 0 WHERE is_active = 1")
+        cursor = conn.execute(
+            """
+            INSERT INTO city_notices (title, message, is_active, created_by, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (clean_title, clean_message, 1 if is_active else 0, created_by, now_iso),
+        )
+        notice_id = int(cursor.lastrowid)
+        row = conn.execute(
+            "SELECT id, title, message, is_active, created_by, created_at FROM city_notices WHERE id = ?",
+            (notice_id,),
+        ).fetchone()
+        assert row is not None
+        data = dict(row)
+        data["is_active"] = bool(data["is_active"])
+        return data
+
+
 def seed_default_departments(db_path: str | None = None) -> None:
     with get_conn(db_path) as conn:
         row = conn.execute("SELECT COUNT(*) AS cnt FROM departments").fetchone()
@@ -1448,31 +1648,44 @@ def seed_sample_data(db_path: str | None = None) -> None:
     now = datetime.now(timezone.utc)
     samples = [
         {
-            "title": "Deep pothole near main bus stop",
+            "title": "Deep pothole near Shivajinagar bus stop",
             "category": "potholes",
             "severity": 4,
-            "description": "Deep pothole near the main bus stop causing water splash and traffic slowdowns.",
+            "description": "Large water-filled pothole near the main bus stop slowing morning traffic and splashing commuters. #PotholeAlert #Shivajinagar #RoadSafety",
             "lat": 18.5204,
             "lng": 73.8567,
+            "before_photo": "/static/images/samples/pothole-before.jpg",
             "created_at": (now - timedelta(days=3)).isoformat(),
         },
         {
-            "title": "Overflowing waste bin at market corner",
+            "title": "Overflowing garbage bin at Laxmi Road market",
             "category": "garbage",
             "severity": 3,
-            "description": "Overflowing waste bin beside the corner market.",
+            "description": "Municipal waste bin overflowing onto the footpath beside the vegetable market, causing foul smell. #SwachhBharat #GarbageOverflow #LaxmiRoad",
             "lat": 18.5221,
             "lng": 73.8589,
+            "before_photo": "/static/images/samples/garbage-before.jpg",
             "created_at": (now - timedelta(days=2)).isoformat(),
         },
         {
-            "title": "Dark pedestrian crossing streetlights",
+            "title": "Dark pedestrian crossing on FC Road",
             "category": "broken_streetlights",
             "severity": 5,
-            "description": "Two consecutive streetlights out on the pedestrian crossing.",
+            "description": "Two consecutive LED streetlights out near the pedestrian crossing, creating a blind spot at night. #StreetlightOut #NightSafety #FCRoad",
             "lat": 18.5189,
             "lng": 73.8542,
+            "before_photo": "/static/images/samples/streetlight-before.jpg",
             "created_at": (now - timedelta(days=5)).isoformat(),
+        },
+        {
+            "title": "Burst water pipeline near Kothrud depot",
+            "category": "water_leaks",
+            "severity": 4,
+            "description": "Continuous clean water leakage from underground supply line flooding the service lane. #WaterLeak #SaveWater #Kothrud",
+            "lat": 18.5162,
+            "lng": 73.8518,
+            "before_photo": "/static/images/samples/waterleak-before.jpg",
+            "created_at": (now - timedelta(days=1)).isoformat(),
         },
     ]
 
@@ -1484,7 +1697,7 @@ def seed_sample_data(db_path: str | None = None) -> None:
             description=s["description"],
             lat=s["lat"],
             lng=s["lng"],
-            before_photo=None,
+            before_photo=s["before_photo"],
             is_sample=True,
             created_at=s["created_at"],
             db_path=db_path,
@@ -1493,6 +1706,17 @@ def seed_sample_data(db_path: str | None = None) -> None:
             assign_complaint(
                 created["id"],
                 assignee="Street Lighting Team",
+                progress_note="Electrician team dispatched with replacement LED drivers.",
+                gov_note="Crew scheduled for tonight 8 PM.",
                 after_photo=None,
+                db_path=db_path,
+            )
+        elif s["category"] == "potholes":
+            assign_complaint(
+                created["id"],
+                assignee="Roads & Infrastructure Crew",
+                progress_note="Asphalt patching completed, awaiting citizen verification.",
+                gov_note="Resurfaced with hot-mix asphalt; please verify on-site.",
+                after_photo="/static/images/samples/pothole-after.jpg",
                 db_path=db_path,
             )

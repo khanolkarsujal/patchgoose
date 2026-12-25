@@ -229,3 +229,150 @@ def test_full_end_to_end_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         )
         assert close_res.status_code == 200
         assert close_res.json()["data"]["status"] == "Closed"
+
+
+def test_report_proximity_and_rejected_transitions() -> None:
+    assert rules.REPORT_RADIUS_M == 200.0
+    dist = rules.validate_report_proximity(18.5204, 73.8567, 18.5210, 73.8567)
+    assert dist <= 200.0
+
+    with pytest.raises(ValueError, match="within 200 m"):
+        rules.validate_report_proximity(18.5204, 73.8567, 18.5250, 73.8567)
+
+    assert "Rejected" in rules.ALLOWED_STATUSES
+    assert rules.can_transition("Open", "Rejected") is True
+    assert rules.can_transition("Assigned", "Rejected") is True
+    assert rules.can_transition("Awaiting verification", "Rejected") is True
+    assert rules.can_transition("Closed", "Rejected") is False
+    assert rules.can_transition("Rejected", "Open") is False
+
+    complaints = [
+        {"id": 1, "category": "potholes", "status": "Rejected", "lat": 18.5204, "lng": 73.8567},
+    ]
+    assert rules.find_nearby_duplicate(complaints, "potholes", 18.5204, 73.8567) is None
+
+
+def test_demo_login_reject_cooldown_proximity_and_city_notice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test_db = str(tmp_path / "test_features.db")
+    monkeypatch.setenv("PATCHGOOSE_DB", test_db)
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setattr(main, "UPLOADS_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(main, "BACKUPS_DIR", tmp_path / "backups")
+    (tmp_path / "uploads").mkdir(exist_ok=True)
+    security.rate_limiter.reset()
+
+    db.init_db(test_db)
+    db.seed_sample_data(test_db)
+
+    with TestClient(main.app) as client:
+        # 1. Sample data check
+        samples_res = client.get("/api/complaints")
+        assert samples_res.status_code == 200
+        samples = samples_res.json()["data"]
+        assert len(samples) == 4
+        statuses = {s["status"] for s in samples}
+        assert "Assigned" in statuses
+        assert "Awaiting verification" in statuses
+        photos = {s["before_photo"] for s in samples}
+        assert "/static/images/samples/pothole-before.jpg" in photos
+        assert "/static/images/samples/garbage-before.jpg" in photos
+        assert "/static/images/samples/streetlight-before.jpg" in photos
+        assert "/static/images/samples/waterleak-before.jpg" in photos
+        pothole = next(s for s in samples if s["category"] == "potholes")
+        assert pothole["after_photo"] == "/static/images/samples/pothole-after.jpg"
+
+        # 2. Proximity check (>200m rejected, <=200m accepted)
+        far_res = client.post(
+            "/api/complaints",
+            data={
+                "category": "potholes",
+                "severity": "3",
+                "description": "Far away pin",
+                "lat": "18.5204",
+                "lng": "73.8567",
+                "reporter_lat": "18.5300",
+                "reporter_lng": "73.8567",
+                "browser_id": "bad-actor-browser",
+                "capture_source": "live_camera",
+            },
+            files={"photo": ("p.png", _make_png_bytes(), "image/png")},
+        )
+        assert far_res.status_code == 400
+        assert far_res.json()["error_code"] == "proximity_error"
+
+        ok_res = client.post(
+            "/api/complaints",
+            data={
+                "category": "potholes",
+                "severity": "3",
+                "description": "Suspicious report within 200m",
+                "lat": "18.5204",
+                "lng": "73.8567",
+                "reporter_lat": "18.5206",
+                "reporter_lng": "73.8567",
+                "browser_id": "bad-actor-browser",
+                "capture_source": "live_camera",
+            },
+            files={"photo": ("p.png", _make_png_bytes(), "image/png")},
+        )
+        assert ok_res.status_code == 201
+        cid = ok_res.json()["data"]["id"]
+
+        # 3. 1-click demo login (officer & admin)
+        off_login = client.post("/api/auth/demo-login", json={"role": "officer"})
+        assert off_login.status_code == 200
+        assert off_login.json()["data"]["user"]["role"] == "Department Officer"
+
+        adm_login = client.post("/api/auth/demo-login", json={"role": "admin"})
+        assert adm_login.status_code == 200
+        assert adm_login.json()["data"]["user"]["role"] == "Municipal Corporation Admin"
+
+        # 4. City Notice GET/POST
+        notice_post = client.post(
+            "/api/city-notice",
+            json={"title": "Monsoon Alert", "message": "Drainage crews on standby.", "is_active": True},
+        )
+        assert notice_post.status_code == 200
+        assert notice_post.json()["data"]["message"] == "Drainage crews on standby."
+
+        notice_get = client.get("/api/city-notice")
+        assert notice_get.status_code == 200
+        assert notice_get.json()["data"]["title"] == "Monsoon Alert"
+
+        # 5. Assign with gov_note
+        sample_open = next(s for s in samples if s["status"] == "Open")
+        assign_res = client.post(
+            f"/api/admin/complaints/{sample_open['id']}/assign",
+            data={"assignee": "Ward Crew", "gov_note": "ETA 4 hours"},
+        )
+        assert assign_res.status_code == 200
+        assert assign_res.json()["data"]["gov_note"] == "ETA 4 hours"
+
+        # 6. Reject complaint -> excluded from public list + 24h cooldown enforced
+        reject_res = client.post(
+            f"/api/admin/complaints/{cid}/reject",
+            json={"reason": "False Report"},
+        )
+        assert reject_res.status_code == 200
+        assert reject_res.json()["data"]["status"] == "Rejected"
+
+        public_ids = [c["id"] for c in client.get("/api/complaints").json()["data"]]
+        assert cid not in public_ids
+
+        blocked_res = client.post(
+            "/api/complaints",
+            data={
+                "category": "garbage",
+                "severity": "2",
+                "description": "Another report during cooldown",
+                "lat": "18.5204",
+                "lng": "73.8567",
+                "browser_id": "bad-actor-browser",
+                "capture_source": "live_camera",
+            },
+            files={"photo": ("p2.png", _make_png_bytes(), "image/png")},
+        )
+        assert blocked_res.status_code == 429
+        assert blocked_res.json()["error_code"] == "reporting_cooldown"
