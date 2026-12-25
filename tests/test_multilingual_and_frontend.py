@@ -49,6 +49,7 @@ def test_civic_image_assets_present() -> None:
         "cat-broken_streetlights.jpg",
         "cat-drainage.jpg",
         "cat-other.jpg",
+        "profile-municipal.jpg",
         "ATTRIBUTION.md",
     ):
         path = img_dir / fname

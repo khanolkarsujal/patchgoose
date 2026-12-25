@@ -14,3 +14,4 @@
 - `cat-broken_streetlights.jpg`: File:Street light off.jpg (https://commons.wikimedia.org/wiki/File:Street_light_off.jpg) — License: CC BY-SA 4.0
 - `cat-drainage.jpg`: File:Street Drain, Holy Cross, New Orleans.jpg (https://commons.wikimedia.org/wiki/File:Street_Drain,_Holy_Cross,_New_Orleans.jpg) — License: CC BY-SA 4.0
 - `cat-other.jpg`: File:Road construction vehicle, Bangalore (2025).jpg (https://commons.wikimedia.org/wiki/File:Road_construction_vehicle,_Bangalore_(2025).jpg) — License: CC BY-SA 4.0
+- `profile-municipal.jpg`: File:Mumbai 03-2016 65 BMC Building.jpg (https://commons.wikimedia.org/wiki/File:Mumbai_03-2016_65_BMC_Building.jpg) — License: Free Art License (FAL)
