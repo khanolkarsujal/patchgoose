@@ -7,24 +7,18 @@ from typing import Any
 ALLOWED_CATEGORIES: tuple[str, ...] = (
     "potholes",
     "garbage",
-    "broken_streetlights",
     "water_leaks",
-    "drainage_flooding",
-    "broken_sidewalks",
-    "traffic_signals",
-    "illegal_dumping",
+    "broken_streetlights",
+    "drainage",
     "other",
 )
 
 CATEGORY_LABELS: dict[str, str] = {
-    "potholes": "Potholes",
+    "potholes": "Road / Pothole",
     "garbage": "Garbage",
-    "broken_streetlights": "Broken Streetlights",
-    "water_leaks": "Water Leaks",
-    "drainage_flooding": "Drainage / Flooding",
-    "broken_sidewalks": "Broken Sidewalks",
-    "traffic_signals": "Traffic Signals",
-    "illegal_dumping": "Illegal Dumping",
+    "water_leaks": "Water Leakage",
+    "broken_streetlights": "Streetlight",
+    "drainage": "Drainage",
     "other": "Other",
 }
 
@@ -52,22 +46,8 @@ ALLOWED_PHOTO_TYPES: dict[str, str] = {
 }
 
 
-def validate_category(category: str, custom_category: str | None = None) -> str:
+def validate_category(category: str) -> str:
     cleaned = category.strip().lower()
-    if cleaned.startswith("other:"):
-        custom_part = cleaned.split(":", 1)[1].strip()
-        if not custom_part:
-            raise ValueError("Please enter a custom category name.")
-        if len(custom_part) > 40:
-            raise ValueError("Custom category must be 40 characters or fewer.")
-        return f"other:{custom_part}"
-    if cleaned == "other":
-        custom_part = (custom_category or "").strip().lower()
-        if not custom_part:
-            raise ValueError("Please enter a custom category name for 'Other'.")
-        if len(custom_part) > 40:
-            raise ValueError("Custom category must be 40 characters or fewer.")
-        return f"other:{custom_part}"
     if cleaned not in ALLOWED_CATEGORIES:
         raise ValueError(
             f"Invalid category '{category}'. Allowed: {', '.join(ALLOWED_CATEGORIES)}"
@@ -123,9 +103,8 @@ def find_nearby_duplicate(
     lat: float,
     lng: float,
     radius_m: float = DUPLICATE_RADIUS_M,
-    custom_category: str | None = None,
 ) -> dict[str, Any] | None:
-    target_category = validate_category(category, custom_category)
+    target_category = validate_category(category)
     t_lat, t_lng = validate_coordinates(lat, lng)
 
     closest: dict[str, Any] | None = None

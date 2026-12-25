@@ -1,22 +1,34 @@
 from __future__ import annotations
 
+import io
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
+import auth
 import db
 import main
 import rules
+import security
+
+
+def _make_png_bytes(color: tuple[int, int, int] = (200, 90, 30)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _make_jpeg_bytes(color: tuple[int, int, int] = (40, 140, 80)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=color).save(buf, format="JPEG")
+    return buf.getvalue()
 
 
 def test_validations() -> None:
     assert rules.validate_category(" Potholes ") == "potholes"
-    assert rules.validate_category("drainage_flooding") == "drainage_flooding"
-    assert rules.validate_category("other", "Stray Cattle") == "other:stray cattle"
-    with pytest.raises(ValueError):
-        rules.validate_category("other", "")
     with pytest.raises(ValueError):
         rules.validate_category("aliens")
 
@@ -61,13 +73,11 @@ def test_duplicate_within_50m() -> None:
     assert match is not None
     assert match["id"] == 1
 
-    # ~1 km away -> no match
     far_match = rules.find_nearby_duplicate(complaints, "potholes", 18.5304, 73.8567)
     assert far_match is None
 
 
 def test_verify_distance_enforced() -> None:
-    # ~15 m away -> allowed
     dist = rules.validate_verification_eligibility(
         status="Awaiting verification",
         complaint_lat=18.5204,
@@ -77,7 +87,6 @@ def test_verify_distance_enforced() -> None:
     )
     assert dist <= 100.0
 
-    # ~550 m away -> rejected
     with pytest.raises(ValueError, match="within 100 m"):
         rules.validate_verification_eligibility(
             status="Awaiting verification",
@@ -91,14 +100,19 @@ def test_verify_distance_enforced() -> None:
 def test_full_end_to_end_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     test_db = str(tmp_path / "test.db")
     monkeypatch.setenv("PATCHGOOSE_DB", test_db)
-    monkeypatch.setenv("ADMIN_KEY", "secret-key")
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setenv("BOOTSTRAP_ADMIN_USERNAME", "superadmin")
+    monkeypatch.setenv("BOOTSTRAP_ADMIN_PASSWORD", "StrongPass!2026")
     monkeypatch.setattr(main, "UPLOADS_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(main, "BACKUPS_DIR", tmp_path / "backups")
     (tmp_path / "uploads").mkdir(exist_ok=True)
+    security.rate_limiter.reset()
 
     db.init_db(test_db)
+    auth.bootstrap_admin_from_env(test_db)
 
     with TestClient(main.app) as client:
-        # 1. Create complaint with photo
+        # 1. Citizen creates complaint with valid PNG photo
         res = client.post(
             "/api/complaints",
             data={
@@ -107,8 +121,10 @@ def test_full_end_to_end_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                 "description": "Broken pipe flooding lane",
                 "lat": "18.5204",
                 "lng": "73.8567",
+                "browser_id": "citizen-browser-1",
+                "capture_source": "live_camera",
             },
-            files={"photo": ("before.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+            files={"photo": ("before.png", _make_png_bytes(), "image/png")},
         )
         assert res.status_code == 201
         cid = res.json()["data"]["id"]
@@ -121,7 +137,7 @@ def test_full_end_to_end_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         assert dup_res.status_code == 200
         assert dup_res.json()["data"]["duplicate"]["id"] == cid
 
-        # 3. Support existing complaint
+        # 3. Support existing complaint (1 per browser)
         sup_res = client.post(
             f"/api/complaints/{cid}/support", json={"browser_id": "browser-1"}
         )
@@ -129,19 +145,48 @@ def test_full_end_to_end_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         assert sup_res.json()["data"]["added"] is True
         assert sup_res.json()["data"]["complaint"]["supporters"] == 1
 
-        # 4. Admin key enforced
+        dup_sup = client.post(
+            f"/api/complaints/{cid}/support", json={"browser_id": "browser-1"}
+        )
+        assert dup_sup.status_code == 200
+        assert dup_sup.json()["data"]["added"] is False
+
+        # 4. Admin route rejects unauthenticated user
         bad_admin = client.get("/api/admin/complaints")
         assert bad_admin.status_code == 401
 
-        # 5. Admin assigns + uploads after photo -> Awaiting verification
-        assign_res = client.post(
-            f"/api/admin/complaints/{cid}/assign",
-            headers={"X-Admin-Key": "secret-key"},
-            data={"assignee": "Water Works"},
-            files={"after_photo": ("after.jpg", b"\xff\xd8\xff\xe0fake", "image/jpeg")},
+        # 5. Admin logs in with Argon2id session cookie
+        login_res = client.post(
+            "/api/auth/login",
+            json={"username": "superadmin", "password": "StrongPass!2026"},
         )
-        assert assign_res.status_code == 200
-        assert assign_res.json()["data"]["status"] == "Awaiting verification"
+        assert login_res.status_code == 200
+
+        # Admin assigns -> Assigned, then uploads after photo -> Awaiting verification
+        assign_only = client.post(
+            f"/api/admin/complaints/{cid}/assign",
+            data={"assignee": "Water Works"},
+        )
+        assert assign_only.status_code == 200
+        assert assign_only.json()["data"]["status"] == "Assigned"
+
+        after_res = client.post(
+            f"/api/admin/complaints/{cid}/after-photo",
+            data={"capture_source": "live_camera"},
+            files={"after_photo": ("after.jpg", _make_jpeg_bytes(), "image/jpeg")},
+        )
+        assert after_res.status_code == 200
+        assert after_res.json()["data"]["status"] == "Awaiting verification"
+
+        # Admins cannot verify repairs themselves
+        admin_self_verify = client.post(
+            f"/api/complaints/{cid}/verify",
+            json={"verdict": "fixed", "lat": 18.5204, "lng": 73.8567},
+        )
+        assert admin_self_verify.status_code == 403
+
+        # Logout so citizen / verifier acts separately
+        client.post("/api/auth/logout")
 
         # 6. Server rejects verify > 100 m away
         far_verify = client.post(
@@ -154,7 +199,7 @@ def test_full_end_to_end_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         # 7. On-site "Still broken" reopens with higher honk level
         reopen_res = client.post(
             f"/api/complaints/{cid}/verify",
-            json={"verdict": "still_broken", "lat": 18.5204, "lng": 73.8567},
+            json={"verdict": "still_broken", "lat": 18.5204, "lng": 73.8567, "accuracy_m": 15.0},
         )
         assert reopen_res.status_code == 200
         reopened = reopen_res.json()["data"]
@@ -162,47 +207,25 @@ def test_full_end_to_end_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         assert reopened["reopen_count"] == 1
         assert reopened["honk_breakdown"]["reopen_points"] == 15
 
-        # 8. Admin re-uploads after photo -> Awaiting verification -> on-site "Fixed" -> Closed
+        # 8. Admin logs back in, assigns again with after photo -> Awaiting verification
+        assert client.post(
+            "/api/auth/login",
+            json={"username": "superadmin", "password": "StrongPass!2026"},
+        ).status_code == 200
+
         re_assign = client.post(
             f"/api/admin/complaints/{cid}/assign",
-            headers={"X-Admin-Key": "secret-key"},
-            data={"assignee": "Water Works"},
-            files={"after_photo": ("after2.jpg", b"\xff\xd8\xff\xe0fake", "image/jpeg")},
+            data={"assignee": "Water Works", "capture_source": "live_camera"},
+            files={"after_photo": ("after2.jpg", _make_jpeg_bytes((20, 90, 200)), "image/jpeg")},
         )
         assert re_assign.status_code == 200
+        assert re_assign.json()["data"]["status"] == "Awaiting verification"
+        client.post("/api/auth/logout")
 
+        # 9. On-site "Fixed" -> Closed
         close_res = client.post(
             f"/api/complaints/{cid}/verify",
-            json={"verdict": "fixed", "lat": 18.5204, "lng": 73.8567},
+            json={"verdict": "fixed", "lat": 18.5204, "lng": 73.8567, "accuracy_m": 12.0},
         )
         assert close_res.status_code == 200
         assert close_res.json()["data"]["status"] == "Closed"
-
-        # 9. Custom "Other" category + AI describe error when GEMINI_API_KEY is unset
-        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-        ai_res = client.post(
-            "/api/ai/describe",
-            json={
-                "category": "other",
-                "custom_category": "Open Manhole",
-                "severity": 5,
-                "notes": "near school",
-                "language": "hi",
-            },
-        )
-        assert ai_res.status_code == 400
-        assert ai_res.json()["ok"] is False
-
-        other_res = client.post(
-            "/api/complaints",
-            data={
-                "category": "other",
-                "custom_category": "Open Manhole",
-                "severity": "5",
-                "description": "Uncovered manhole near school gate",
-                "lat": "18.5210",
-                "lng": "73.8570",
-            },
-        )
-        assert other_res.status_code == 201
-        assert other_res.json()["data"]["category"] == "other:open manhole"
