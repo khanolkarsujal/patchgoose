@@ -11,6 +11,8 @@
   let activeStatus = "";
   let mainMap = null;
   let markersLayer = null;
+  let hotspotLayer = null;
+  let layerControl = null;
   let pickerMap = null;
   let pickerMarker = null;
   let pendingDupId = null;
@@ -98,6 +100,90 @@
     });
   }
 
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function distanceMeters(aLat, aLng, bLat, bLng) {
+    const toRad = function (deg) { return (deg * Math.PI) / 180; };
+    const r = 6371000;
+    const dLat = toRad(bLat - aLat);
+    const dLng = toRad(bLng - aLng);
+    const s =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * r * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+  }
+
+  function getWhatsAppLang() {
+    const lang = I18n.getLang();
+    return lang === "hi" || lang === "mr" ? lang : "en";
+  }
+
+  function renderHotspots(map, complaints) {
+    if (!map || typeof L === "undefined") return null;
+
+    if (!hotspotLayer) {
+      hotspotLayer = L.layerGroup().addTo(map);
+      layerControl = L.control.layers(null, { Hotspots: hotspotLayer }).addTo(map);
+    } else {
+      hotspotLayer.clearLayers();
+    }
+
+    const radiusM = 150;
+    const valid = (complaints || []).filter(function (c) {
+      return Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng));
+    });
+    const visited = new Set();
+    const accent = cssVar("--accent-primary");
+
+    for (let i = 0; i < valid.length; i += 1) {
+      if (visited.has(i)) continue;
+      visited.add(i);
+
+      const cluster = [valid[i]];
+      for (let j = i + 1; j < valid.length; j += 1) {
+        if (visited.has(j)) continue;
+        const dist = distanceMeters(
+          Number(valid[i].lat),
+          Number(valid[i].lng),
+          Number(valid[j].lat),
+          Number(valid[j].lng)
+        );
+        if (dist <= radiusM) {
+          visited.add(j);
+          cluster.push(valid[j]);
+        }
+      }
+
+      if (cluster.length < 2) continue;
+
+      const avgLat = cluster.reduce(function (s, c) { return s + Number(c.lat); }, 0) / cluster.length;
+      const avgLng = cluster.reduce(function (s, c) { return s + Number(c.lng); }, 0) / cluster.length;
+
+      const circle = L.circle([avgLat, avgLng], {
+        radius: radiusM,
+        color: accent,
+        fillColor: accent,
+        fillOpacity: 0.2,
+        weight: 2,
+      });
+
+      const popup = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = cluster.length + " nearby reports";
+      const cats = document.createElement("div");
+      cats.textContent = Array.from(new Set(cluster.map(function (c) { return formatCategory(c.category); }))).join(", ");
+      popup.appendChild(title);
+      popup.appendChild(cats);
+
+      circle.bindPopup(popup);
+      circle.addTo(hotspotLayer);
+    }
+
+    return hotspotLayer;
+  }
+
   function renderCards(items) {
     const listEl = document.getElementById("complaints-list");
     listEl.textContent = "";
@@ -163,7 +249,18 @@
         openDetailModal(c.id);
       });
 
+      const waBtn = document.createElement("button");
+      waBtn.type = "button";
+      waBtn.className = "btn btn-sm";
+      waBtn.textContent = "WhatsApp";
+      waBtn.addEventListener("click", function () {
+        if (typeof openWhatsAppForward === "function") {
+          openWhatsAppForward(c, getWhatsAppLang());
+        }
+      });
+
       actions.appendChild(supportBtn);
+      actions.appendChild(waBtn);
       actions.appendChild(detailBtn);
       card.appendChild(actions);
 
@@ -187,6 +284,7 @@
       allComplaints = payload.data;
       renderCards(allComplaints);
       renderMarkers(allComplaints);
+      renderHotspots(mainMap, allComplaints);
     } catch (err) {
       showNotice(globalStatus, "Network error loading complaints: " + err.message, "error");
     }
@@ -451,6 +549,18 @@
     photos.appendChild(afterBox);
     container.appendChild(photos);
 
+    const waDetailBtn = document.createElement("button");
+    waDetailBtn.type = "button";
+    waDetailBtn.className = "btn btn-sm";
+    waDetailBtn.style.marginBottom = "14px";
+    waDetailBtn.textContent = "Forward on WhatsApp";
+    waDetailBtn.addEventListener("click", function () {
+      if (typeof openWhatsAppForward === "function") {
+        openWhatsAppForward(c, getWhatsAppLang());
+      }
+    });
+    container.appendChild(waDetailBtn);
+
     const actionStatus = document.createElement("div");
     actionStatus.className = "notice";
     actionStatus.hidden = true;
@@ -648,4 +758,6 @@
       loadComplaints();
     });
   });
+
+  window.renderHotspots = renderHotspots;
 })();

@@ -42,3 +42,4 @@ Update after every meaningful change.
 ## Session Notes
 
 - Round 1 deadline: 25 December 2026.
+- Added `static/whatsapp.js`, wired WhatsApp forwarding (`en`/`hi`/`mr`) on complaint cards/details and Leaflet `renderHotspots` layer on `saad`.
