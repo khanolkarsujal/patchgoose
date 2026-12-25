@@ -69,13 +69,12 @@
         <div class="municipal-crest">
           <strong>Municipal Corporation</strong>
           <span id="signed-in-badge" class="badge badge-accent"></span>
-          <span id="officer-dept-badge" class="badge" hidden></span>
         </div>
         <nav id="admin-tabs" class="municipal-nav">
           <button type="button" class="municipal-nav-btn municipal-nav-active" data-tab="queue" data-i18n="admin_tab_queue">All Complaints</button>
-          <button type="button" class="municipal-nav-btn" data-tab="assignments" data-non-verifier="true">Assignments</button>
+          <button type="button" class="municipal-nav-btn" data-tab="assignments">Assignments</button>
           <button type="button" class="municipal-nav-btn" data-tab="verification">Verification</button>
-          <button type="button" class="municipal-nav-btn" data-tab="departments" data-non-verifier="true">Departments</button>
+          <button type="button" class="municipal-nav-btn" data-tab="departments">Departments</button>
           <button type="button" class="municipal-nav-btn" data-tab="analytics" data-i18n="admin_tab_analytics">Reports &amp; Analytics</button>
           <button type="button" class="municipal-nav-btn" data-tab="audit" data-admin="true" hidden data-i18n="admin_tab_audit">Audit Logs</button>
           <button type="button" class="municipal-nav-btn" data-tab="users" data-admin="true" hidden data-i18n="admin_tab_users">User Management</button>
@@ -135,43 +134,14 @@
 
         <!-- Tab: Reports & Analytics -->
         <div id="tab-analytics" hidden>
-          <div class="analytics-scope-bar">
-            <div>
-              <strong id="analytics-scope-label" style="font-size:15px;"></strong>
-              <div id="analytics-scope-sub" class="muted"></div>
-            </div>
-            <button id="analytics-scope-toggle" type="button" class="btn btn-sm" hidden></button>
-          </div>
-
-          <div id="analytics-kpi-grid" class="analytics-kpi-grid"></div>
-
           <div class="admin-grid-2">
             <div class="card">
-              <h3 style="margin:0 0 10px;" data-i18n="analytics_by_status">By Status</h3>
-              <div id="analytics-status"></div>
-            </div>
-            <div class="card">
-              <h3 style="margin:0 0 10px;" data-i18n="analytics_by_category">By Category</h3>
+              <h3 style="margin:0 0 8px;">By Category</h3>
               <div id="analytics-category"></div>
             </div>
             <div class="card">
-              <h3 style="margin:0 0 10px;" data-i18n="analytics_by_severity">By Severity (Level 1–5)</h3>
-              <div id="analytics-severity"></div>
-            </div>
-            <div class="card">
-              <h3 style="margin:0 0 10px;" data-i18n="analytics_by_department">By Department</h3>
+              <h3 style="margin:0 0 8px;">By Department</h3>
               <div id="analytics-department"></div>
-            </div>
-          </div>
-
-          <div class="admin-grid-2">
-            <div class="card">
-              <h3 style="margin:0 0 10px;" data-i18n="analytics_priority_title">Priority Backlog (Highest Honk Level)</h3>
-              <div id="analytics-priority-list"></div>
-            </div>
-            <div class="card">
-              <h3 style="margin:0 0 10px;" data-i18n="analytics_verifications_title">Recent On-Site Verification Attempts</h3>
-              <div id="analytics-verifications-list"></div>
             </div>
           </div>
         </div>

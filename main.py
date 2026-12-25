@@ -974,16 +974,10 @@ def api_admin_list(request: Request) -> JSONResponse:
 
 @app.get("/api/admin/stats")
 def api_admin_stats(request: Request) -> JSONResponse:
-    user, auth_err = _require_role(request, db.STAFF_ROLES)
+    _user, auth_err = _require_role(request, db.STAFF_ROLES)
     if auth_err is not None:
         return auth_err
-    assert user is not None
-    dept_id = (
-        int(user["department_id"])
-        if user["role"] == "Department Officer" and user.get("department_id") is not None
-        else None
-    )
-    return ok_response(db.get_admin_stats(department_id=dept_id))
+    return ok_response(db.get_admin_stats())
 
 
 @app.post("/api/admin/complaints/{complaint_id}/assign")
