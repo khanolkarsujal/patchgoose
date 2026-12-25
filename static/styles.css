@@ -1279,15 +1279,16 @@ th {
 .profile-split-card {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 20px;
+  gap: 24px;
   align-items: stretch;
-  padding: 20px;
+  padding: 28px;
 }
 
 @media (min-width: 820px) {
   .profile-split-card {
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: 24px;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    min-height: calc(100vh - 140px);
   }
 }
 
@@ -1295,22 +1296,22 @@ th {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  padding: 12px 8px;
 }
 
 .profile-photo-wrap {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-card);
   overflow: hidden;
   border: 1px solid var(--border-default);
   background: var(--bg-base);
-  min-height: 220px;
+  min-height: 360px;
 }
 
 .profile-split-photo {
   width: 100%;
   height: 100%;
-  max-height: 300px;
   object-fit: cover;
-  object-position: center 25%;
+  object-position: center 55%;
   display: block;
 }
 
