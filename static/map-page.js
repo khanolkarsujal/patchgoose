@@ -160,6 +160,23 @@
 
     await loadMapComplaints();
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const focusComplaintId = Number(urlParams.get("complaint"));
+    const focusLat = Number(urlParams.get("lat"));
+    const focusLng = Number(urlParams.get("lng"));
+    if (focusComplaintId) {
+      const target = currentItems.find(function (item) {
+        return Number(item.id) === focusComplaintId;
+      });
+      if (target) {
+        mapAdapter.panTo(target.lat, target.lng, 17);
+      } else if (!Number.isNaN(focusLat) && !Number.isNaN(focusLng) && focusLat !== 0) {
+        mapAdapter.panTo(focusLat, focusLng, 17);
+      }
+    } else if (!Number.isNaN(focusLat) && !Number.isNaN(focusLng) && urlParams.has("lat")) {
+      mapAdapter.panTo(focusLat, focusLng, 17);
+    }
+
     i18n.onChange(function () {
       renderSidebar(currentItems);
       mapAdapter.renderMarkers(currentItems);

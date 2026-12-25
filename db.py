@@ -277,6 +277,15 @@ def _enrich_complaint(
         ).fetchone()
         dept_name = drow["name"] if drow else None
 
+    reporter_name = raw.get("reporter_full_name") or raw.get("reporter_username")
+    if reporter_name is None and raw.get("created_by_user_id"):
+        urow = conn.execute(
+            "SELECT username, full_name FROM users WHERE id = ?",
+            (raw["created_by_user_id"],),
+        ).fetchone()
+        if urow:
+            reporter_name = urow["full_name"] or urow["username"]
+
     public_item: dict[str, Any] = {
         "id": raw["id"],
         "title": raw.get("title") or "",
@@ -299,6 +308,7 @@ def _enrich_complaint(
         "is_sample": bool(raw["is_sample"]),
         "created_at": raw["created_at"],
         "created_by_user_id": raw.get("created_by_user_id"),
+        "reported_by": reporter_name or "",
         "supporters": supporter_count,
         "honk_level": honk["total"],
         "honk_breakdown": honk,
@@ -360,9 +370,11 @@ def list_complaints(
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     query = f"""
-        SELECT c.*, d.name AS department_name
+        SELECT c.*, d.name AS department_name,
+               u.username AS reporter_username, u.full_name AS reporter_full_name
         FROM complaints c
         LEFT JOIN departments d ON d.id = c.department_id
+        LEFT JOIN users u ON u.id = c.created_by_user_id
         {where_sql}
         ORDER BY {order_sql}
     """
@@ -387,9 +399,11 @@ def get_complaint(
     with get_conn(db_path) as conn:
         row = conn.execute(
             """
-            SELECT c.*, d.name AS department_name
+            SELECT c.*, d.name AS department_name,
+                   u.username AS reporter_username, u.full_name AS reporter_full_name
             FROM complaints c
             LEFT JOIN departments d ON d.id = c.department_id
+            LEFT JOIN users u ON u.id = c.created_by_user_id
             WHERE c.id = ?
             """,
             (complaint_id,),

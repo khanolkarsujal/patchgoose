@@ -236,5 +236,8 @@
   "camera_capture_ready": "Live camera photo ready",
   "camera_open_inline": "Open Live Camera",
   "camera_retake_inline": "Retake",
-  "officer_dept_badge": "Department: {dept}"
+  "officer_dept_badge": "Department: {dept}",
+  "reported_by_label": "User: {user}",
+  "anonymous_citizen": "Citizen",
+  "tap_location_btn": "View Location"
 }

@@ -176,6 +176,27 @@
     hideNotice(document.getElementById("auth-error"));
   }
 
+  function categoryImageUrl(cat) {
+    const allowed = ["potholes", "garbage", "water_leaks", "broken_streetlights", "drainage", "other"];
+    const key = allowed.includes(cat) ? cat : "other";
+    return "/static/images/cat-" + key + ".svg";
+  }
+
+  function complaintImageSrc(c) {
+    return c.before_photo || c.after_photo || categoryImageUrl(c.category);
+  }
+
+  function complaintMapHref(c) {
+    return (
+      "/map?complaint=" +
+      encodeURIComponent(c.id) +
+      "&lat=" +
+      encodeURIComponent(c.lat) +
+      "&lng=" +
+      encodeURIComponent(c.lng)
+    );
+  }
+
   function renderCards(items) {
     const listEl = document.getElementById("complaints-list");
     listEl.textContent = "";
@@ -210,6 +231,18 @@
       header.appendChild(honk);
       card.appendChild(header);
 
+      const mediaWrap = document.createElement("div");
+      mediaWrap.className = "complaint-card-media";
+      mediaWrap.addEventListener("click", function () {
+        openDetail(c.id);
+      });
+      const cardImg = document.createElement("img");
+      cardImg.src = complaintImageSrc(c);
+      cardImg.alt = i18n.categoryLabel(c.category) + (c.title ? " — " + c.title : "");
+      cardImg.loading = "lazy";
+      mediaWrap.appendChild(cardImg);
+      card.appendChild(mediaWrap);
+
       if (c.title) {
         const titleEl = document.createElement("strong");
         titleEl.textContent = c.title;
@@ -221,12 +254,28 @@
       desc.textContent = c.description;
       card.appendChild(desc);
 
-      if (c.address_text) {
-        const addr = document.createElement("div");
-        addr.className = "muted";
-        addr.textContent = c.address_text;
-        card.appendChild(addr);
-      }
+      const metaBar = document.createElement("div");
+      metaBar.className = "complaint-meta-bar";
+
+      const reporterPill = makeBadge(
+        i18n.t("reported_by_label", { user: c.reported_by || i18n.t("anonymous_citizen") }),
+        ""
+      );
+      metaBar.appendChild(reporterPill);
+
+      const locPill = document.createElement("a");
+      locPill.className = "location-tap-pill";
+      locPill.href = complaintMapHref(c);
+      locPill.target = "_blank";
+      locPill.rel = "noopener noreferrer";
+      locPill.title = i18n.t("tap_location_btn");
+      locPill.textContent =
+        "📍 " +
+        (c.address_text
+          ? c.address_text
+          : Number(c.lat).toFixed(4) + ", " + Number(c.lng).toFixed(4));
+      metaBar.appendChild(locPill);
+      card.appendChild(metaBar);
 
       const breakdown = document.createElement("div");
       breakdown.className = "muted mono";
@@ -603,6 +652,12 @@
     badgeRow.appendChild(makeBadge(i18n.statusLabel(c.status), statusBadgeClass(c.status)));
     badgeRow.appendChild(makeBadge(i18n.t("severity_short", { n: c.severity }), ""));
     badgeRow.appendChild(makeBadge(i18n.t("supporters_short", { n: c.supporters }), ""));
+    badgeRow.appendChild(
+      makeBadge(
+        i18n.t("reported_by_label", { user: c.reported_by || i18n.t("anonymous_citizen") }),
+        ""
+      )
+    );
     if (c.department_name) {
       badgeRow.appendChild(makeBadge(c.department_name, ""));
     }
@@ -633,13 +688,23 @@
     }
 
     const locLine = document.createElement("div");
-    locLine.className = "muted mono";
+    locLine.className = "complaint-meta-bar";
     locLine.style.marginBottom = "10px";
-    locLine.textContent =
+    const locTap = document.createElement("a");
+    locTap.className = "location-tap-pill mono";
+    locTap.href = complaintMapHref(c);
+    locTap.target = "_blank";
+    locTap.rel = "noopener noreferrer";
+    locTap.textContent =
+      "📍 " +
       Number(c.lat).toFixed(5) +
       ", " +
       Number(c.lng).toFixed(5) +
-      (c.address_text ? " · " + c.address_text : "");
+      (c.address_text ? " · " + c.address_text : "") +
+      " (" +
+      i18n.t("tap_location_btn") +
+      " ↗)";
+    locLine.appendChild(locTap);
     container.appendChild(locLine);
 
     const dirRow = document.createElement("div");

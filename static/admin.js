@@ -589,8 +589,28 @@
       }
       tr.appendChild(tdId);
 
-      // Col 2: Complaint
+      // Col 2: Complaint (with photo/category thumbnail, user, and tappable location)
       const tdInfo = document.createElement("td");
+      const headRow = document.createElement("div");
+      headRow.style.display = "flex";
+      headRow.style.gap = "10px";
+      headRow.style.alignItems = "flex-start";
+
+      const allowedCats = ["potholes", "garbage", "water_leaks", "broken_streetlights", "drainage", "other"];
+      const catKey = allowedCats.includes(c.category) ? c.category : "other";
+      const thumbSrc = c.before_photo || c.after_photo || "/static/images/cat-" + catKey + ".svg";
+      const thumbLink = document.createElement("a");
+      thumbLink.href = thumbSrc;
+      thumbLink.target = "_blank";
+      thumbLink.rel = "noopener noreferrer";
+      const thumbImg = document.createElement("img");
+      thumbImg.className = "admin-thumb";
+      thumbImg.src = thumbSrc;
+      thumbImg.alt = i18n.categoryLabel(c.category);
+      thumbLink.appendChild(thumbImg);
+      headRow.appendChild(thumbLink);
+
+      const textWrap = document.createElement("div");
       const catEl = document.createElement("strong");
       catEl.textContent =
         (c.title ? c.title + " · " : "") +
@@ -598,12 +618,14 @@
         " (" +
         i18n.t("severity_short", { n: c.severity }) +
         ")";
-      tdInfo.appendChild(catEl);
+      textWrap.appendChild(catEl);
 
       const descEl = document.createElement("p");
       descEl.style.margin = "4px 0";
       descEl.textContent = c.description;
-      tdInfo.appendChild(descEl);
+      textWrap.appendChild(descEl);
+      headRow.appendChild(textWrap);
+      tdInfo.appendChild(headRow);
 
       if (c.progress_note) {
         const noteEl = document.createElement("div");
@@ -615,6 +637,8 @@
       const metaEl = document.createElement("div");
       metaEl.className = "muted";
       metaEl.textContent =
+        i18n.t("reported_by_label", { user: c.reported_by || i18n.t("anonymous_citizen") }) +
+        " · " +
         i18n.t("supporters_short", { n: c.supporters }) +
         " · " +
         i18n.t("reopens_short", { n: c.reopen_count }) +
@@ -626,7 +650,26 @@
       links.style.display = "flex";
       links.style.gap = "10px";
       links.style.flexWrap = "wrap";
-      links.style.marginTop = "4px";
+      links.style.alignItems = "center";
+      links.style.marginTop = "6px";
+
+      const locTap = document.createElement("a");
+      locTap.className = "location-tap-pill";
+      locTap.href =
+        "/map?complaint=" +
+        encodeURIComponent(c.id) +
+        "&lat=" +
+        encodeURIComponent(c.lat) +
+        "&lng=" +
+        encodeURIComponent(c.lng);
+      locTap.target = "_blank";
+      locTap.rel = "noopener noreferrer";
+      locTap.textContent =
+        "📍 " +
+        (c.address_text
+          ? c.address_text
+          : Number(c.lat).toFixed(4) + ", " + Number(c.lng).toFixed(4));
+      links.appendChild(locTap);
       if (c.before_photo) {
         const a1 = document.createElement("a");
         a1.href = c.before_photo;

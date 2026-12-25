@@ -236,5 +236,8 @@
   "camera_capture_ready": "लाइव कैमरा फ़ोटो तैयार है",
   "camera_open_inline": "लाइव कैमरा खोलें",
   "camera_retake_inline": "दोबारा लें",
-  "officer_dept_badge": "विभाग: {dept}"
+  "officer_dept_badge": "विभाग: {dept}",
+  "reported_by_label": "उपयोगकर्ता: {user}",
+  "anonymous_citizen": "नागरिक",
+  "tap_location_btn": "स्थान देखें"
 }

@@ -236,5 +236,8 @@
   "camera_capture_ready": "थेट कॅमेरा फोटो तयार आहे",
   "camera_open_inline": "थेट कॅमेरा सुरू करा",
   "camera_retake_inline": "पुन्हा काढा",
-  "officer_dept_badge": "विभाग: {dept}"
+  "officer_dept_badge": "विभाग: {dept}",
+  "reported_by_label": "वापरकर्ता: {user}",
+  "anonymous_citizen": "नागरिक",
+  "tap_location_btn": "ठिकाण पहा"
 }

@@ -43,6 +43,12 @@ def test_civic_image_assets_present() -> None:
         "role-officer.jpg",
         "role-admin.jpg",
         "role-verifier.jpg",
+        "cat-water_leaks.svg",
+        "cat-potholes.svg",
+        "cat-garbage.svg",
+        "cat-broken_streetlights.svg",
+        "cat-drainage.svg",
+        "cat-other.svg",
         "ATTRIBUTION.md",
     ):
         path = img_dir / fname
