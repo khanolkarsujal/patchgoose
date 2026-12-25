@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Patchgoose</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Patchgoose</p>
+    <a class="btn btn-primary" href="#complaints">Report a problem</a>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Fix it once, verify it on site.</h1>
+      <a class="btn btn-primary" href="#complaints">View open complaints</a>
+    </section>
+
+    <div id="map" class="map-box" aria-label="Complaints map"></div>
+
+    <div class="toolbar">
+      <h2 id="complaints">Complaints</h2>
+      <label class="lang-control" for="wa-lang">
+        <span>Forward language</span>
+        <select id="wa-lang" class="lang-select">
+          <option value="en">English</option>
+          <option value="hi">Hindi</option>
+          <option value="mr">Marathi</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="status-msg" class="status-msg" hidden></div>
+    <section id="complaint-list" class="cards" aria-live="polite"></section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/whatsapp.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

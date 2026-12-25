@@ -42,3 +42,4 @@ Update after every meaningful change.
 ## Session Notes
 
 - Round 1 deadline: 25 December 2026.
+- Added `static/whatsapp.js`, minimal `static/index.html`, `static/styles.css`, and `static/app.js` on `saad` with `en`/`hi`/`mr` WhatsApp forwarding and Leaflet `renderHotspots` layer.
