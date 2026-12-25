@@ -248,8 +248,7 @@
       });
 
       const rightBtns = document.createElement("div");
-      rightBtns.style.display = "flex";
-      rightBtns.style.gap = "6px";
+      rightBtns.className = "card-actions-group";
 
       const popLink = document.createElement("a");
       popLink.className = "btn btn-sm";
