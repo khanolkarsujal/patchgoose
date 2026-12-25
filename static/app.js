@@ -156,16 +156,49 @@
     for (let i = 0; i < 3; i++) {
       const card = document.createElement("div");
       card.className = "skeleton-card";
-      card.innerHTML =
-        '<div class="skeleton-header">' +
-        '<div class="skeleton-shimmer skeleton-avatar"></div>' +
-        '<div style="flex:1;display:flex;flex-direction:column;gap:6px;">' +
-        '<div class="skeleton-shimmer" style="height:12px;width:45%;"></div>' +
-        '<div class="skeleton-shimmer" style="height:10px;width:30%;"></div>' +
-        "</div></div>" +
-        '<div class="skeleton-shimmer skeleton-media"></div>' +
-        '<div class="skeleton-shimmer skeleton-line" style="width:75%;"></div>' +
-        '<div class="skeleton-shimmer skeleton-line" style="width:52%;"></div>';
+
+      const header = document.createElement("div");
+      header.className = "skeleton-header";
+
+      const avatar = document.createElement("div");
+      avatar.className = "skeleton-shimmer skeleton-avatar";
+
+      const linesWrap = document.createElement("div");
+      linesWrap.style.flex = "1";
+      linesWrap.style.display = "flex";
+      linesWrap.style.flexDirection = "column";
+      linesWrap.style.gap = "6px";
+
+      const l1 = document.createElement("div");
+      l1.className = "skeleton-shimmer";
+      l1.style.height = "12px";
+      l1.style.width = "45%";
+
+      const l2 = document.createElement("div");
+      l2.className = "skeleton-shimmer";
+      l2.style.height = "10px";
+      l2.style.width = "30%";
+
+      linesWrap.appendChild(l1);
+      linesWrap.appendChild(l2);
+      header.appendChild(avatar);
+      header.appendChild(linesWrap);
+
+      const media = document.createElement("div");
+      media.className = "skeleton-shimmer skeleton-media";
+
+      const bodyLine1 = document.createElement("div");
+      bodyLine1.className = "skeleton-shimmer skeleton-line";
+      bodyLine1.style.width = "75%";
+
+      const bodyLine2 = document.createElement("div");
+      bodyLine2.className = "skeleton-shimmer skeleton-line";
+      bodyLine2.style.width = "52%";
+
+      card.appendChild(header);
+      card.appendChild(media);
+      card.appendChild(bodyLine1);
+      card.appendChild(bodyLine2);
       stream.appendChild(card);
     }
   }
