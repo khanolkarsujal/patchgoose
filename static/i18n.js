@@ -71,7 +71,9 @@
 
   async function loadLanguageFile(lang) {
     if (dicts[lang]) return dicts[lang];
-    const res = await fetch("/static/languages/" + lang + ".json");
+    const res = await fetch("/static/languages/" + lang + ".json?v=" + Date.now(), {
+      cache: "no-store",
+    });
     if (!res.ok) throw new Error("Failed to load language: " + lang);
     dicts[lang] = await res.json();
     return dicts[lang];

@@ -178,8 +178,13 @@ async def security_headers_and_general_rate_limit(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if path.startswith("/api/auth/") or path.startswith("/api/admin/"):
-        response.headers["Cache-Control"] = "no-store"
+    if (
+        path in ("/", "/admin", "/map")
+        or path.startswith("/api/auth/")
+        or path.startswith("/api/admin/")
+        or (path.startswith("/static/") and not path.startswith("/static/images/"))
+    ):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
 
 
