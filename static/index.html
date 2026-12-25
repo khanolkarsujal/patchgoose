@@ -3,226 +3,257 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Patchgoose — Municipal Civic Reporting &amp; Verification</title>
+  <title>Patchgoose — Civic Feed &amp; Neighborhood Action</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500;600&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body>
-  <header class="topbar">
-    <div class="brand-wrap">
-      <a href="/" class="brand" data-i18n="app_name">Patchgoose</a>
-      <nav class="nav-links" aria-label="Main navigation">
-        <a href="/" class="nav-link" data-nav="home" data-i18n="nav_home">Home</a>
-        <a id="nav-report-link" href="/?view=report" target="_blank" rel="noopener noreferrer" class="nav-link" data-nav="report" data-i18n="nav_report">Report a Complaint</a>
-        <a href="/?view=complaints" target="_blank" rel="noopener noreferrer" class="nav-link" data-nav="complaints" data-i18n="nav_complaints">My Complaints</a>
-        <a href="/map" target="_blank" rel="noopener noreferrer" class="nav-link" data-i18n="nav_map">Live Civic Map</a>
-        <a id="nav-notif-link" href="/?view=notifications" target="_blank" rel="noopener noreferrer" class="nav-link" data-nav="notifications" data-i18n="nav_notifications" hidden>Notifications</a>
-        <a href="/?view=help" target="_blank" rel="noopener noreferrer" class="nav-link" data-nav="help" data-i18n="nav_help">Help</a>
-        <a href="/?view=privacy" target="_blank" rel="noopener noreferrer" class="nav-link" data-nav="privacy" data-i18n="nav_privacy">Privacy</a>
-        <a id="nav-profile-link" href="/?view=profile" target="_blank" rel="noopener noreferrer" class="nav-link" data-nav="profile" data-i18n="nav_profile" hidden>Profile / Logout</a>
-        <a id="nav-staff-link" href="/admin" target="_blank" rel="noopener noreferrer" class="nav-link" data-i18n="nav_admin_login">Staff Portal</a>
-      </nav>
-    </div>
-    <div class="topbar-controls">
-      <label for="lang-select" class="muted" style="font-size:13px;" data-i18n="language_label">Language</label>
-      <select id="lang-select" class="lang-select" aria-label="Language">
-        <option value="en">English</option>
+<body class="citizen-body">
+  <!-- Mobile Top Header (< 768px) -->
+  <header class="mobile-topbar">
+    <a href="/" class="rail-brand" style="padding:0;">
+      <span class="rail-brand-icon" style="width:30px; height:30px; border-radius:9px;">
+        <span class="material-symbols-rounded ms-18 ms-filled">campaign</span>
+      </span>
+      <span class="rail-brand-name" style="font-size:22px;" data-i18n="app_name">Patchgoose</span>
+    </a>
+    <div class="mobile-topbar-actions">
+      <select id="mobile-lang-select" class="lang-select" aria-label="Language" style="min-height:32px; padding:4px 8px; font-size:12px;">
+        <option value="en">EN</option>
         <option value="hi">हिन्दी</option>
         <option value="mr">मराठी</option>
       </select>
-      <a id="open-report-btn" href="/?view=report" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-        <i data-lucide="plus" class="icon-btn"></i>
-        <span data-i18n="report_issue">Report a Civic Issue</span>
-      </a>
+      <button id="mobile-account-btn" type="button" class="btn btn-sm" style="min-height:32px; padding:4px 10px;" aria-label="Account">
+        <span class="material-symbols-rounded ms-18">person</span>
+      </button>
     </div>
   </header>
 
-  <main class="container">
-    <div id="global-status" class="notice" style="margin-top:14px;" hidden></div>
+  <!-- 3-Zone Desktop Shell (220px Left Rail | 600px Center Feed | 320px Right Sticky Rail) -->
+  <div class="citizen-shell">
+    <!-- Left Navigation Rail (220px) -->
+    <aside class="citizen-left-rail" aria-label="Primary navigation">
+      <a href="/" class="rail-brand">
+        <span class="rail-brand-icon">
+          <span class="material-symbols-rounded ms-24 ms-filled">campaign</span>
+        </span>
+        <span class="rail-brand-name" data-i18n="app_name">Patchgoose</span>
+      </a>
 
-    <!-- Home Hero -->
-    <section id="home" class="hero-split" data-section="home">
-      <div>
-        <h1 class="hero-title" data-i18n="hero_title">Your neighborhood issues, now straight to the Municipal Corporation.</h1>
-        <p class="hero-subtitle" data-i18n="hero_subtitle">
-          Report potholes, garbage, water leaks, broken streetlights, or drainage issues.
-          Every repair is tracked on the Live Civic Map and closed only after on-site verification.
-        </p>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <a id="hero-report-btn" href="/?view=report" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-            <i data-lucide="map-pin" class="icon-btn"></i>
-            <span data-i18n="report_issue">Report a Civic Issue</span>
-          </a>
-          <a href="/map" target="_blank" rel="noopener noreferrer" class="btn">
-            <i data-lucide="map" class="icon-btn"></i>
-            <span data-i18n="open_live_map_btn">Open Live Civic Map</span>
-          </a>
-          <a href="/?view=complaints" target="_blank" rel="noopener noreferrer" class="btn">
-            <span data-i18n="complaints_title">Complaints</span>
-          </a>
-        </div>
-      </div>
-      <div class="hero-photo-wrap">
-        <img src="/static/images/hero-civic-street.jpg" alt="Clean urban Indian arterial road with street lighting and signage" />
-      </div>
-    </section>
+      <button id="rail-report-btn" type="button" class="btn btn-primary rail-report-cta">
+        <span class="material-symbols-rounded ms-20">add_circle</span>
+        <span data-i18n="report_issue">Report Issue</span>
+      </button>
 
-    <!-- Role Selection & Login First Screen (shown on Home when logged out) -->
-    <section id="role-access-section" data-section="home">
-      <h2 class="section-title" style="margin-bottom:4px;" data-i18n="role_select_title">Choose your access role</h2>
-      <p class="muted" style="margin-top:0;" data-i18n="role_select_subtitle">
-        Citizens can register and sign in below. Municipal staff sign in with authorized corporation credentials.
-      </p>
+      <nav class="rail-nav">
+        <button id="rail-nav-feed" type="button" class="rail-nav-item is-active" data-rail-tab="feed">
+          <span class="material-symbols-rounded">dynamic_feed</span>
+          <span>Feed</span>
+        </button>
+        <button id="rail-nav-mine" type="button" class="rail-nav-item" data-rail-tab="mine">
+          <span class="material-symbols-rounded">assignment_ind</span>
+          <span data-i18n="nav_complaints">My Reports</span>
+        </button>
+        <a href="/map" class="rail-nav-item">
+          <span class="material-symbols-rounded">map</span>
+          <span data-i18n="nav_map">Live Civic Map</span>
+        </a>
+        <button id="rail-nav-alerts" type="button" class="rail-nav-item">
+          <span class="material-symbols-rounded">notifications</span>
+          <span>Alerts</span>
+          <span id="rail-alert-badge" class="rail-badge" hidden>0</span>
+        </button>
+        <a href="/admin" class="rail-nav-item">
+          <span class="material-symbols-rounded">account_balance</span>
+          <span data-i18n="nav_admin_login">Gov Portal</span>
+        </a>
+      </nav>
 
-      <div class="role-auth-layout">
-        <div id="roles-grid" class="roles-grid">
-          <button type="button" class="role-card role-card-active" data-role="Citizen">
-            <img class="role-thumb" src="/static/images/role-citizen.jpg" alt="Neighborhood Indian street with local civic transport and pedestrians" />
-            <strong data-i18n="role_citizen">Citizen</strong>
-            <span data-i18n="role_citizen_desc">Register, report civic issues, track complaints on the map, support neighbors, and verify completed repairs.</span>
-          </button>
-
-          <button type="button" class="role-card" data-role="Department Officer">
-            <img class="role-thumb" src="/static/images/role-officer.jpg" alt="Municipal sanitation worker wearing high-visibility orange safety vest" />
-            <strong data-i18n="role_officer">Department Officer</strong>
-            <span data-i18n="role_officer_desc">View complaints assigned to your department, update repair progress, and upload repair evidence.</span>
-          </button>
-
-          <button type="button" class="role-card" data-role="Municipal Corporation Admin">
-            <img class="role-thumb" src="/static/images/role-admin.jpg" alt="Municipal Integrated Command and Control Centre operations room" />
-            <strong data-i18n="role_municipal_admin">Municipal Corporation Admin</strong>
-            <span data-i18n="role_municipal_admin_desc">Oversee citywide complaints, assign departments, manage staff accounts, and review analytics.</span>
-          </button>
-
-          <button type="button" class="role-card" data-role="Field Verifier">
-            <img class="role-thumb" src="/static/images/role-verifier.jpg" alt="Urban smart civic pole and street monitoring infrastructure" />
-            <strong data-i18n="role_verifier">Field Verifier</strong>
-            <span data-i18n="role_verifier_desc">Inspect repairs awaiting verification on-site and submit location-verified outcomes with evidence.</span>
-          </button>
-
-          <button type="button" class="role-card" data-role="Super Admin">
-            <img class="role-thumb" src="/static/images/role-super-admin.jpg" alt="Smart civic communications and monitoring pole in urban India" />
-            <strong data-i18n="role_super_admin">Super Admin</strong>
-            <span data-i18n="role_super_admin_desc">Manage system configuration, roles and permissions, audit logs, and encrypted backups.</span>
-          </button>
-
-          <a href="/map" target="_blank" rel="noopener noreferrer" class="role-card" style="text-decoration:none;">
-            <img class="role-thumb" src="/static/images/role-departments.jpg" alt="Municipal waste collection and civic maintenance vehicle" />
-            <strong data-i18n="role_departments_card">Departments &amp; Live Map</strong>
-            <span data-i18n="role_departments_card_desc">Open the Live Civic Map to browse municipal departments, active issues, and location-based repairs.</span>
-          </a>
-        </div>
-
-        <div class="auth-panel">
-          <div>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:18px; flex-wrap:wrap;">
-              <strong id="selected-role-heading" style="font-size:20px;" data-i18n="role_citizen">Citizen</strong>
-              <div id="citizen-auth-tabs" class="auth-tabs" style="margin-bottom:0;">
-                <button type="button" id="tab-login-btn" class="btn btn-sm pill-active" data-i18n="auth_tab_login">Sign In</button>
-                <button type="button" id="tab-register-btn" class="btn btn-sm" data-i18n="auth_tab_register">Citizen Register</button>
-              </div>
-            </div>
-
-            <div id="auth-error" class="notice notice-error" hidden></div>
-
-            <form id="portal-login-form" class="form-stack">
-              <div class="field">
-                <label for="portal-login-username" data-i18n="username">Username</label>
-                <input id="portal-login-username" type="text" autocomplete="username" required />
-              </div>
-              <div class="field">
-                <label for="portal-login-password" data-i18n="password">Password</label>
-                <input id="portal-login-password" type="password" autocomplete="current-password" required />
-              </div>
-              <button type="submit" class="btn btn-primary" data-i18n="sign_in">Sign In</button>
-            </form>
-
-            <form id="citizen-register-form" class="form-stack" hidden>
-              <div class="field">
-                <label for="reg-full-name" data-i18n="full_name">Full Name</label>
-                <input id="reg-full-name" type="text" maxlength="100" />
-              </div>
-              <div class="field">
-                <label for="reg-username" data-i18n="username">Username</label>
-                <input id="reg-username" type="text" minlength="3" maxlength="64" required />
-              </div>
-              <div class="field">
-                <label for="reg-email" data-i18n="email">Email (optional)</label>
-                <input id="reg-email" type="email" maxlength="120" />
-              </div>
-              <div class="field">
-                <label for="reg-password" data-i18n="password">Password</label>
-                <input id="reg-password" type="password" minlength="8" required />
-              </div>
-              <button type="submit" class="btn btn-primary" data-i18n="register_btn">Create Citizen Account</button>
-            </form>
-          </div>
-
-          <div style="border-top:1px solid var(--border-default); padding-top:16px; margin-top:20px; display:flex; flex-direction:column; gap:10px;">
-            <p class="muted" style="margin:0;" data-i18n="auth_panel_note">
-              Select any role card on the left to sign in, or open the Live Civic Map and Report portal directly.
-            </p>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <a href="/?view=report" target="_blank" rel="noopener noreferrer" class="btn btn-sm" data-i18n="report_issue">Report a Civic Issue</a>
-              <a href="/map" target="_blank" rel="noopener noreferrer" class="btn btn-sm" data-i18n="open_live_map_btn">Open Live Civic Map</a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Citizen Session Bar (shown on Home when logged in) -->
-    <section id="citizen-session-bar" class="card" style="margin-bottom:20px;" hidden data-section="home">
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
-        <div>
-          <strong id="citizen-welcome"></strong>
-          <span class="badge badge-accent" id="citizen-role-badge"></span>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <a href="/?view=report" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" data-i18n="report_issue">Report a Civic Issue</a>
-          <a href="/?view=complaints" target="_blank" rel="noopener noreferrer" class="btn btn-sm" data-i18n="nav_complaints">My Complaints</a>
-          <a href="/?view=notifications" target="_blank" rel="noopener noreferrer" class="btn btn-sm" data-i18n="nav_notifications">Notifications</a>
-          <a href="/?view=profile" target="_blank" rel="noopener noreferrer" class="btn btn-sm" data-i18n="nav_profile">Profile / Logout</a>
-          <a href="/map" target="_blank" rel="noopener noreferrer" class="btn btn-sm" data-i18n="open_live_map_btn">Open Live Civic Map</a>
-          <button id="citizen-logout-btn" type="button" class="btn btn-sm" data-i18n="sign_out">Logout</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Embedded Map Preview on Home -->
-    <section id="map-section" aria-label="Complaints Map" data-section="home">
-      <div class="map-header">
-        <h2 class="section-title" style="margin:0;" data-i18n="map_section_title">Live Civic Map</h2>
-        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-          <select id="home-map-type" class="lang-select" aria-label="Map view">
-            <option value="roadmap" data-i18n="map_type_roadmap">Street / Map</option>
-            <option value="satellite" data-i18n="map_type_satellite">Satellite</option>
-            <option value="terrain" data-i18n="map_type_terrain">Terrain</option>
+      <div class="rail-footer">
+        <button id="rail-account-btn" type="button" class="rail-account-btn">
+          <span class="material-symbols-rounded ms-18">person</span>
+          <span id="rail-account-label">Sign In / Register</span>
+        </button>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="material-symbols-rounded ms-18" style="color:var(--text-muted);">translate</span>
+          <select id="lang-select" class="lang-select" aria-label="Language" style="flex:1; min-height:34px; font-size:13px;">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="mr">मराठी</option>
           </select>
-          <label class="toggle-label">
-            <input id="traffic-toggle" type="checkbox" />
-            <span data-i18n="map_traffic_toggle">Traffic layer</span>
-          </label>
-          <a href="/map" target="_blank" rel="noopener noreferrer" class="btn btn-sm" data-i18n="open_live_map_btn">Open Live Civic Map</a>
         </div>
       </div>
-      <div class="map-card">
-        <div id="map"></div>
-      </div>
-    </section>
+    </aside>
 
-    <!-- Dedicated Section: Report a Civic Issue -->
-    <section id="report-section" class="card" style="margin-top:20px;" hidden data-section="report">
+    <!-- Center Feed Column (600px) -->
+    <main id="center-feed-col" class="citizen-feed-col">
+      <!-- City Notice Banner (populated from /api/city-notice) -->
+      <div id="city-notice-banner" class="city-notice-banner" hidden>
+        <span class="material-symbols-rounded ms-20 ms-filled">campaign</span>
+        <div style="flex:1; min-width:0;">
+          <strong id="city-notice-title" style="display:block; font-size:13px;">Municipal Notice</strong>
+          <span id="city-notice-body"></span>
+        </div>
+      </div>
+
+      <!-- Feed Search, Sort & Filter Controls -->
+      <section class="feed-controls-card" aria-label="Feed filters">
+        <div class="feed-search-row">
+          <div class="feed-search-box">
+            <span class="material-symbols-rounded ms-18" style="color:var(--text-muted);">search</span>
+            <input id="feed-search-input" type="search" placeholder="Search issues, wards, or #hashtags..." aria-label="Search complaints" />
+          </div>
+          <select id="feed-sort-select" class="lang-select" aria-label="Sort feed" style="min-height:36px; font-size:13px;">
+            <option value="honk">Top Honked</option>
+            <option value="newest" selected>Newest</option>
+            <option value="severity">Highest Severity</option>
+          </select>
+        </div>
+
+        <div class="feed-chips-row" id="status-filters">
+          <button type="button" class="feed-chip is-active" data-status="" data-i18n="filter_all">All</button>
+          <button type="button" class="feed-chip" data-status="Open" data-i18n="status_open">Open</button>
+          <button type="button" class="feed-chip" data-status="Assigned" data-i18n="status_assigned">Assigned</button>
+          <button type="button" class="feed-chip" data-status="Awaiting verification" data-i18n="status_awaiting_verification">Awaiting verification</button>
+          <button type="button" class="feed-chip" data-status="Closed" data-i18n="status_closed">Closed</button>
+        </div>
+
+        <button id="active-hashtag-pill" type="button" class="hashtag-active-pill" hidden>
+          <span id="active-hashtag-text">#pothole</span>
+          <span class="material-symbols-rounded ms-18">close</span>
+        </button>
+      </section>
+
+      <!-- Feed Stream (Shimmer skeletons -> Instagram-style cards) -->
+      <section id="feed-stream" class="feed-stream" aria-live="polite">
+        <div class="skeleton-card">
+          <div class="skeleton-header">
+            <div class="skeleton-shimmer skeleton-avatar"></div>
+            <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+              <div class="skeleton-shimmer" style="height:12px; width:45%;"></div>
+              <div class="skeleton-shimmer" style="height:10px; width:30%;"></div>
+            </div>
+          </div>
+          <div class="skeleton-shimmer skeleton-media"></div>
+          <div class="skeleton-shimmer skeleton-line" style="width:75%;"></div>
+          <div class="skeleton-shimmer skeleton-line" style="width:55%;"></div>
+        </div>
+        <div class="skeleton-card">
+          <div class="skeleton-header">
+            <div class="skeleton-shimmer skeleton-avatar"></div>
+            <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+              <div class="skeleton-shimmer" style="height:12px; width:50%;"></div>
+              <div class="skeleton-shimmer" style="height:10px; width:28%;"></div>
+            </div>
+          </div>
+          <div class="skeleton-shimmer skeleton-media"></div>
+          <div class="skeleton-shimmer skeleton-line" style="width:68%;"></div>
+          <div class="skeleton-shimmer skeleton-line" style="width:45%;"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Sticky Sidebar (320px) -->
+    <aside id="right-sticky-rail" class="citizen-right-rail" aria-label="Map and city insights">
+      <!-- Sticky Mini-Map -->
+      <section class="rail-widget">
+        <div class="rail-widget-header">
+          <h2 class="rail-widget-title">
+            <span class="material-symbols-rounded ms-18" style="color:var(--accent-primary);">location_on</span>
+            <span data-i18n="map_section_title">Live Civic Map</span>
+          </h2>
+          <a href="/map" class="btn btn-sm" style="min-height:28px; padding:4px 10px; font-size:12px;">
+            <span>Expand</span>
+            <span class="material-symbols-rounded ms-18">open_in_new</span>
+          </a>
+        </div>
+        <div id="map" class="mini-map-box"></div>
+      </section>
+
+      <!-- City Helper -->
+      <section class="rail-widget">
+        <div class="rail-widget-header">
+          <h2 class="rail-widget-title">
+            <span class="material-symbols-rounded ms-18" style="color:var(--accent-primary);">support_agent</span>
+            <span>City Helper</span>
+          </h2>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--text-muted);">
+          <div style="display:flex; align-items:flex-start; gap:8px;">
+            <span class="material-symbols-rounded ms-18" style="color:var(--accent-primary);">my_location</span>
+            <span><strong>200 m GPS Pin:</strong> Stand near the issue when reporting for instant auto-pinning.</span>
+          </div>
+          <div style="display:flex; align-items:flex-start; gap:8px;">
+            <span class="material-symbols-rounded ms-18" style="color:var(--accent-primary);">auto_awesome</span>
+            <span><strong>AI Write:</strong> Auto-draft clear titles &amp; #hashtags in one tap.</span>
+          </div>
+          <div style="display:flex; align-items:flex-start; gap:8px;">
+            <span class="material-symbols-rounded ms-18" style="color:var(--state-success);">verified</span>
+            <span><strong>100 m Verify:</strong> Only on-site neighbor verification closes a repair.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Top Honked -->
+      <section class="rail-widget">
+        <div class="rail-widget-header">
+          <h2 class="rail-widget-title">
+            <span class="material-symbols-rounded ms-18 ms-filled" style="color:var(--accent-primary);">local_fire_department</span>
+            <span>Top Honked</span>
+          </h2>
+          <span class="muted" style="font-size:12px;">Priority</span>
+        </div>
+        <div id="top-honked-list" class="top-honked-list">
+          <div class="skeleton-shimmer" style="height:44px;"></div>
+          <div class="skeleton-shimmer" style="height:44px;"></div>
+          <div class="skeleton-shimmer" style="height:44px;"></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Fixed 60px Mobile Bottom Tab Bar (< 768px) -->
+  <nav class="mobile-bottom-bar" aria-label="Mobile navigation">
+    <button id="mob-tab-feed" type="button" class="mobile-tab-btn is-active" data-mob-tab="feed">
+      <span class="material-symbols-rounded ms-24">dynamic_feed</span>
+      <span>Feed</span>
+    </button>
+    <button id="mob-tab-map" type="button" class="mobile-tab-btn" data-mob-tab="map">
+      <span class="material-symbols-rounded ms-24">map</span>
+      <span>Map</span>
+    </button>
+    <button id="mob-tab-report" type="button" class="mobile-tab-btn mobile-tab-report" data-mob-tab="report">
+      <span class="material-symbols-rounded ms-24 ms-filled">add_circle</span>
+      <span>+Report</span>
+    </button>
+    <button id="mob-tab-alerts" type="button" class="mobile-tab-btn" data-mob-tab="alerts">
+      <span class="material-symbols-rounded ms-24">notifications</span>
+      <span>Alerts</span>
+      <span id="mob-alert-dot" class="mobile-alert-dot" hidden></span>
+    </button>
+    <a href="/admin" class="mobile-tab-btn" data-mob-tab="gov">
+      <span class="material-symbols-rounded ms-24">account_balance</span>
+      <span>Gov</span>
+    </a>
+  </nav>
+
+  <!-- Focused Report Modal -->
+  <div id="report-modal" class="modal-backdrop" hidden>
+    <div class="modal citizen-modal" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
       <div class="modal-header">
-        <h1 class="section-title" style="margin:0;" data-i18n="report_issue">Report a Civic Issue</h1>
-        <a href="/map" target="_blank" rel="noopener noreferrer" class="btn btn-sm" data-i18n="open_live_map_btn">Open Live Civic Map</a>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="material-symbols-rounded ms-24" style="color:var(--accent-primary);">add_location_alt</span>
+          <h2 id="report-modal-title" class="modal-title" data-i18n="report_issue">Report a Civic Issue</h2>
+        </div>
+        <button id="close-report-btn" class="btn btn-sm" type="button" aria-label="Close">
+          <span class="material-symbols-rounded ms-18">close</span>
+        </button>
       </div>
 
       <div id="report-error" class="notice notice-error" hidden></div>
 
-      <div id="duplicate-box" class="notice" hidden>
+      <div id="duplicate-box" class="notice" hidden style="margin-bottom:12px;">
         <p id="duplicate-text" style="margin:0 0 10px;"></p>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="support-dup-btn" class="btn btn-primary btn-sm" type="button" data-i18n="support_existing">Support existing</button>
@@ -231,194 +262,223 @@
       </div>
 
       <form id="report-form" class="form-stack">
-        <div class="admin-grid-2" style="margin-bottom:0;">
-          <div class="form-stack">
-            <div class="field">
-              <label for="rep-title" data-i18n="complaint_title_label">Complaint Title</label>
-              <input id="rep-title" name="title" type="text" maxlength="140" data-i18n-placeholder="complaint_title_placeholder" placeholder="Short summary" required />
-            </div>
+        <!-- Auto-GPS Proximity Indicator -->
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <span id="gps-distance-badge" class="gps-badge">
+            <span class="material-symbols-rounded ms-18">my_location</span>
+            <span id="gps-distance-text">Locating GPS pin...</span>
+          </span>
+          <button id="use-my-loc-btn" class="btn btn-sm" type="button">
+            <span class="material-symbols-rounded ms-18">gps_fixed</span>
+            <span>Re-center GPS (0m)</span>
+          </button>
+        </div>
 
-            <div class="field">
-              <label for="rep-category" data-i18n="category">Category</label>
-              <select id="rep-category" name="category" required>
-                <option value="potholes" data-i18n="cat_potholes">Road / Pothole</option>
-                <option value="garbage" data-i18n="cat_garbage">Garbage</option>
-                <option value="water_leaks" data-i18n="cat_water_leaks">Water Leakage</option>
-                <option value="broken_streetlights" data-i18n="cat_broken_streetlights">Streetlight</option>
-                <option value="drainage" data-i18n="cat_drainage">Drainage</option>
-                <option value="other" data-i18n="cat_other">Other</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="rep-severity" data-i18n="severity_form_label">Severity (1 = minor, 5 = urgent)</label>
-              <select id="rep-severity" name="severity" required>
-                <option value="1" data-i18n="sev_1">1 — Minor</option>
-                <option value="2" data-i18n="sev_2">2 — Low</option>
-                <option value="3" selected data-i18n="sev_3">3 — Moderate</option>
-                <option value="4" data-i18n="sev_4">4 — High</option>
-                <option value="5" data-i18n="sev_5">5 — Urgent</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="rep-description" data-i18n="description">Detailed Description</label>
-              <textarea id="rep-description" name="description" rows="4" data-i18n-placeholder="description_placeholder" placeholder="Describe what is broken..." required></textarea>
-            </div>
-
-            <div class="field">
-              <label data-i18n="camera_section_title">Live Camera Evidence (Camera Only)</label>
-              <div class="camera-box">
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button id="start-camera-btn" type="button" class="btn btn-sm btn-primary" data-i18n="start_camera_btn">Start Camera</button>
-                  <button id="capture-photo-btn" type="button" class="btn btn-sm btn-success" hidden data-i18n="capture_photo_btn">Capture Photo</button>
-                  <button id="record-video-btn" type="button" class="btn btn-sm" hidden data-i18n="record_video_btn">Record Video (15s max)</button>
-                  <button id="stop-video-btn" type="button" class="btn btn-sm btn-error" hidden data-i18n="stop_video_btn">Stop Recording</button>
-                  <button id="stop-camera-btn" type="button" class="btn btn-sm" hidden data-i18n="stop_camera_btn">Stop Camera</button>
-                </div>
-                <div id="camera-status-text" class="muted" hidden></div>
-                <video id="camera-stream-preview" class="camera-preview-media" autoplay muted playsinline hidden></video>
-                <img id="captured-photo-preview" class="camera-preview-media" alt="Captured camera photo" hidden />
-                <video id="captured-video-preview" class="camera-preview-media" controls playsinline hidden></video>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="rep-photo" data-i18n="camera_mobile_fallback">Or capture directly with mobile camera (EXIF verified)</label>
-              <input id="rep-photo" name="photo" type="file" accept="image/jpeg,image/png" capture="environment" />
-            </div>
-
-            <div class="field">
-              <label for="rep-video" data-i18n="video_help">Live camera video (optional, WebM/MP4, max 15 MB)</label>
-              <input id="rep-video" name="video" type="file" accept="video/mp4,video/webm" capture="environment" />
-            </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="field">
+            <label for="rep-category" data-i18n="category">Category</label>
+            <select id="rep-category" name="category" required>
+              <option value="potholes" data-i18n="cat_potholes">Road / Pothole</option>
+              <option value="garbage" data-i18n="cat_garbage">Garbage</option>
+              <option value="water_leaks" data-i18n="cat_water_leaks">Water Leakage</option>
+              <option value="broken_streetlights" data-i18n="cat_broken_streetlights">Streetlight</option>
+              <option value="drainage" data-i18n="cat_drainage">Drainage</option>
+              <option value="other" data-i18n="cat_other">Other</option>
+            </select>
           </div>
-
-          <div class="form-stack">
-            <div class="field">
-              <label data-i18n="location">Location</label>
-              <span class="muted" data-i18n="location_help">Search a place, click the map, drag the pin, or use your GPS location.</span>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <input id="place-search-input" type="text" style="flex:1; min-width:180px;" data-i18n-placeholder="search_place_placeholder" placeholder="Search location or landmark..." />
-                <button id="place-search-btn" class="btn btn-sm" type="button">Search</button>
-              </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <button id="use-my-loc-btn" class="btn btn-sm" type="button">
-                  <i data-lucide="crosshair" class="icon-inline"></i>
-                  <span data-i18n="use_my_location">Use My Location</span>
-                </button>
-                <select id="picker-map-type" class="lang-select" aria-label="Map view">
-                  <option value="roadmap" data-i18n="map_type_roadmap">Street / Map</option>
-                  <option value="satellite" data-i18n="map_type_satellite">Satellite</option>
-                  <option value="terrain" data-i18n="map_type_terrain">Terrain</option>
-                </select>
-              </div>
-              <div id="picker-map" style="height:360px;"></div>
-              <div class="coord-row">
-                <input id="rep-lat" name="lat" type="number" step="any" data-i18n-placeholder="latitude" placeholder="Latitude" required />
-                <input id="rep-lng" name="lng" type="number" step="any" data-i18n-placeholder="longitude" placeholder="Longitude" required />
-              </div>
-              <input id="rep-address" name="address_text" type="text" readonly data-i18n-placeholder="address_label" placeholder="Detected address" />
-            </div>
-
-            <label class="checkbox-row">
-              <input id="rep-confirm-loc" type="checkbox" required />
-              <span data-i18n="confirm_location_label">I confirm this pin marks the exact issue location.</span>
-            </label>
-
-            <button id="submit-report-btn" class="btn btn-primary" type="submit" data-i18n="submit">Submit Complaint</button>
+          <div class="field">
+            <label for="rep-severity" data-i18n="severity_label">Severity</label>
+            <select id="rep-severity" name="severity" required>
+              <option value="1" data-i18n="sev_1">1 — Minor</option>
+              <option value="2" data-i18n="sev_2">2 — Low</option>
+              <option value="3" selected data-i18n="sev_3">3 — Moderate</option>
+              <option value="4" data-i18n="sev_4">4 — High</option>
+              <option value="5" data-i18n="sev_5">5 — Urgent</option>
+            </select>
           </div>
         </div>
-      </form>
-    </section>
 
-    <!-- Dedicated Section: Complaints (Public + My Complaints) -->
-    <section id="complaints-section" style="margin-top:20px;" data-section="complaints">
-      <div class="filter-bar">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <h2 class="section-title" style="margin:0;" data-i18n="complaints_title">Complaints</h2>
-          <div id="scope-pills" class="filter-pills" hidden>
-            <button type="button" class="btn btn-sm pill-active" data-scope="all" data-i18n="public_complaints_title">Public Civic Complaints</button>
-            <button type="button" class="btn btn-sm" data-scope="mine" data-i18n="my_complaints_title">My Submitted Complaints</button>
-          </div>
-        </div>
-        <div class="filter-pills" id="status-filters">
-          <button type="button" class="btn btn-sm pill-active" data-status="" data-i18n="filter_all">All</button>
-          <button type="button" class="btn btn-sm" data-status="Open" data-i18n="status_open">Open</button>
-          <button type="button" class="btn btn-sm" data-status="Assigned" data-i18n="status_assigned">Assigned</button>
-          <button type="button" class="btn btn-sm" data-status="Awaiting verification" data-i18n="status_awaiting_verification">Awaiting verification</button>
-          <button type="button" class="btn btn-sm" data-status="Closed" data-i18n="status_closed">Closed</button>
-        </div>
-      </div>
-      <div id="complaints-list" class="cards-grid"></div>
-    </section>
-
-    <!-- Dedicated Section: Complaint Details -->
-    <section id="detail-section" class="card" style="margin-top:20px;" hidden data-section="detail">
-      <div class="modal-header">
-        <h1 id="detail-page-title" class="section-title" style="margin:0;">Complaint</h1>
-        <a href="/?view=complaints" class="btn btn-sm" data-i18n="complaints_title">Complaints</a>
-      </div>
-      <div id="detail-page-body"></div>
-    </section>
-
-    <!-- Dedicated Section: Notifications -->
-    <section id="notifications-section" class="card" style="margin-top:20px;" hidden data-section="notifications">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <h2 class="section-title" style="margin:0; font-size:28px;" data-i18n="notifications_title">Notifications</h2>
-        <button id="mark-notifs-read-btn" type="button" class="btn btn-sm" data-i18n="mark_all_read">Mark all read</button>
-      </div>
-      <ul id="notifications-list" class="timeline"></ul>
-    </section>
-
-    <!-- Dedicated Section: Profile / Password Reset -->
-    <section id="profile-section" class="card" style="margin-top:20px;" hidden data-section="profile">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <h2 class="section-title" style="margin:0; font-size:28px;" data-i18n="profile_title">Account &amp; Password Reset</h2>
-        <button id="profile-logout-btn" type="button" class="btn btn-sm" data-i18n="sign_out">Logout</button>
-      </div>
-      <div id="profile-status" class="notice" hidden></div>
-      <form id="reset-password-form" class="form-stack" style="max-width:460px; margin-top:10px;">
         <div class="field">
-          <label for="cur-password" data-i18n="current_password">Current Password</label>
-          <input id="cur-password" type="password" required />
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <label for="rep-title" data-i18n="complaint_title_label">Complaint Title</label>
+            <button id="ai-write-btn" type="button" class="btn btn-sm btn-ai" style="min-height:28px; padding:4px 10px; font-size:12px;">
+              <span class="material-symbols-rounded ms-18">auto_awesome</span>
+              <span>AI Write</span>
+            </button>
+          </div>
+          <input id="rep-title" name="title" type="text" maxlength="140" data-i18n-placeholder="complaint_title_placeholder" placeholder="Short summary (e.g. Deep pothole outside Ward 12 clinic)" required />
         </div>
+
         <div class="field">
-          <label for="new-user-password" data-i18n="new_password">New Password (min 8 chars)</label>
-          <input id="new-user-password" type="password" minlength="8" required />
+          <label for="rep-description" data-i18n="description">Detailed Description</label>
+          <textarea id="rep-description" name="description" rows="3" data-i18n-placeholder="description_placeholder" placeholder="Describe the issue, nearby landmark, and add #hashtags..." required></textarea>
         </div>
-        <button type="submit" class="btn btn-primary btn-sm" data-i18n="update_password_btn">Update Password</button>
+
+        <!-- Live Camera / Photo Capture -->
+        <div class="field">
+          <label data-i18n="camera_section_title">Photo Evidence</label>
+          <div class="camera-box">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button id="start-camera-btn" type="button" class="btn btn-sm btn-primary">
+                <span class="material-symbols-rounded ms-18">photo_camera</span>
+                <span data-i18n="start_camera_btn">Start Camera</span>
+              </button>
+              <button id="capture-photo-btn" type="button" class="btn btn-sm btn-success" hidden>
+                <span class="material-symbols-rounded ms-18">camera</span>
+                <span data-i18n="capture_photo_btn">Capture Photo</span>
+              </button>
+              <button id="stop-camera-btn" type="button" class="btn btn-sm" hidden data-i18n="stop_camera_btn">Stop Camera</button>
+              <label for="rep-photo" class="btn btn-sm" style="cursor:pointer;">
+                <span class="material-symbols-rounded ms-18">upload_file</span>
+                <span>Upload / Mobile Cam</span>
+              </label>
+              <input id="rep-photo" name="photo" type="file" accept="image/jpeg,image/png" capture="environment" hidden />
+            </div>
+            <div id="camera-status-text" class="muted" hidden></div>
+            <video id="camera-stream-preview" class="camera-preview-media" autoplay muted playsinline hidden></video>
+            <img id="captured-photo-preview" class="camera-preview-media" alt="Captured camera photo" hidden />
+          </div>
+        </div>
+
+        <!-- Interactive Pin Map -->
+        <div class="field">
+          <label data-i18n="location">Pin Location (within 200 m of GPS)</label>
+          <div style="display:flex; gap:6px;">
+            <input id="place-search-input" type="text" style="flex:1;" data-i18n-placeholder="search_place_placeholder" placeholder="Search landmark..." />
+            <button id="place-search-btn" class="btn btn-sm" type="button">
+              <span class="material-symbols-rounded ms-18">search</span>
+            </button>
+          </div>
+          <div id="picker-map" style="height:200px; border-radius:12px; overflow:hidden; border:1px solid var(--border-default);"></div>
+          <div class="coord-row">
+            <input id="rep-lat" name="lat" type="number" step="any" placeholder="Latitude" required />
+            <input id="rep-lng" name="lng" type="number" step="any" placeholder="Longitude" required />
+          </div>
+          <input id="rep-address" name="address_text" type="text" readonly data-i18n-placeholder="address_label" placeholder="Detected address" />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="rep-confirm-loc" type="checkbox" checked required />
+          <span data-i18n="confirm_location_label">I confirm this pin marks the exact issue location.</span>
+        </label>
+
+        <button id="submit-report-btn" class="btn btn-primary" type="submit">
+          <span class="material-symbols-rounded ms-18">send</span>
+          <span data-i18n="submit">Submit Complaint</span>
+        </button>
       </form>
-    </section>
+    </div>
+  </div>
 
-    <!-- Dedicated Section: Help -->
-    <section id="help-section" class="privacy-card" hidden data-section="help">
-      <h2 class="section-title" style="margin-top:0; font-size:28px;" data-i18n="help_title">How Patchgoose Works</h2>
-      <p class="muted" style="margin:0;" data-i18n="help_body">
-        1. Citizens report issues with a photo and GPS pin. 2. Duplicate issues within 50 m can be supported instead. 3. Municipal Corporation Admin assigns complaints to the responsible department. 4. Department Officers upload repair evidence to move status to Awaiting verification. 5. Only an on-site Fixed verification within 100 m closes a complaint.
-      </p>
-    </section>
-
-    <!-- Dedicated Section: Privacy -->
-    <section id="privacy-section" class="privacy-card" hidden data-section="privacy">
-      <h2 class="section-title" style="margin-top:0; font-size:28px;" data-i18n="privacy_title">Citizen Data Privacy &amp; Retention</h2>
-      <p class="muted" style="margin:0;" data-i18n="privacy_body">
-        Uploaded photos are re-encoded and stripped of EXIF camera/GPS metadata. Browser identifiers are HMAC-hashed and never exposed publicly. Public map markers never expose private citizen details.
-      </p>
-    </section>
-  </main>
-
-  <!-- Detail Modal (when clicking Details inside Home or Complaints) -->
+  <!-- Detail / On-Site Verify Modal -->
   <div id="detail-modal" class="modal-backdrop" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal citizen-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div class="modal-header">
         <h2 id="detail-title" class="modal-title">Complaint</h2>
-        <div style="display:flex; gap:8px;">
-          <a id="detail-open-tab-link" href="/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Open Window</a>
-          <button id="close-detail-btn" class="btn btn-sm" type="button" data-i18n="modal_close">Close</button>
-        </div>
+        <button id="close-detail-btn" class="btn btn-sm" type="button" aria-label="Close">
+          <span class="material-symbols-rounded ms-18">close</span>
+        </button>
       </div>
       <div id="detail-body"></div>
+    </div>
+  </div>
+
+  <!-- Account (Sign In / Register / Profile) Modal -->
+  <div id="auth-modal" class="modal-backdrop" hidden>
+    <div class="modal" style="max-width:440px; width:100%;" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+      <div class="modal-header">
+        <h2 id="auth-modal-title" class="modal-title">Citizen Account</h2>
+        <button id="close-auth-btn" class="btn btn-sm" type="button" aria-label="Close">
+          <span class="material-symbols-rounded ms-18">close</span>
+        </button>
+      </div>
+
+      <div id="auth-error" class="notice notice-error" hidden></div>
+
+      <!-- Logged-out View -->
+      <div id="auth-logged-out-view">
+        <div class="auth-tabs" style="display:flex; gap:8px; margin-bottom:14px;">
+          <button type="button" id="tab-login-btn" class="btn btn-sm pill-active" data-i18n="auth_tab_login">Sign In</button>
+          <button type="button" id="tab-register-btn" class="btn btn-sm" data-i18n="auth_tab_register">Citizen Register</button>
+        </div>
+
+        <form id="portal-login-form" class="form-stack">
+          <div class="field">
+            <label for="portal-login-username" data-i18n="username">Username</label>
+            <input id="portal-login-username" type="text" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="portal-login-password" data-i18n="password">Password</label>
+            <input id="portal-login-password" type="password" autocomplete="current-password" required />
+          </div>
+          <button type="submit" class="btn btn-primary" data-i18n="sign_in">Sign In</button>
+        </form>
+
+        <form id="citizen-register-form" class="form-stack" hidden>
+          <div class="field">
+            <label for="reg-full-name" data-i18n="full_name">Full Name</label>
+            <input id="reg-full-name" type="text" maxlength="100" />
+          </div>
+          <div class="field">
+            <label for="reg-username" data-i18n="username">Username</label>
+            <input id="reg-username" type="text" minlength="3" maxlength="64" required />
+          </div>
+          <div class="field">
+            <label for="reg-email" data-i18n="email">Email (optional)</label>
+            <input id="reg-email" type="email" maxlength="120" />
+          </div>
+          <div class="field">
+            <label for="reg-password" data-i18n="password">Password</label>
+            <input id="reg-password" type="password" minlength="8" required />
+          </div>
+          <button type="submit" class="btn btn-primary" data-i18n="register_btn">Create Citizen Account</button>
+        </form>
+      </div>
+
+      <!-- Logged-in View -->
+      <div id="auth-logged-in-view" hidden>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+          <div>
+            <strong id="citizen-welcome" style="font-size:16px;"></strong>
+            <span id="citizen-role-badge" class="badge badge-accent">Citizen</span>
+          </div>
+          <button id="citizen-logout-btn" type="button" class="btn btn-sm" data-i18n="sign_out">Logout</button>
+        </div>
+
+        <div id="profile-status" class="notice" hidden></div>
+
+        <form id="reset-password-form" class="form-stack" style="border-top:1px solid var(--border-default); padding-top:14px;">
+          <strong style="font-size:14px;" data-i18n="profile_title">Change Password</strong>
+          <div class="field">
+            <label for="cur-password" data-i18n="current_password">Current Password</label>
+            <input id="cur-password" type="password" required />
+          </div>
+          <div class="field">
+            <label for="new-user-password" data-i18n="new_password">New Password (min 8 chars)</label>
+            <input id="new-user-password" type="password" minlength="8" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="update_password_btn">Update Password</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alerts Drawer -->
+  <div id="alerts-drawer-backdrop" class="drawer-backdrop" hidden>
+    <div class="alerts-drawer" role="dialog" aria-modal="true" aria-labelledby="alerts-drawer-title">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="material-symbols-rounded ms-24" style="color:var(--accent-primary);">notifications</span>
+          <h2 id="alerts-drawer-title" class="modal-title" data-i18n="notifications_title">Alerts</h2>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button id="mark-notifs-read-btn" type="button" class="btn btn-sm" data-i18n="mark_all_read">Mark all read</button>
+          <button id="close-alerts-btn" type="button" class="btn btn-sm" aria-label="Close">
+            <span class="material-symbols-rounded ms-18">close</span>
+          </button>
+        </div>
+      </div>
+      <div id="alerts-drawer-body" style="display:flex; flex-direction:column; gap:10px;"></div>
     </div>
   </div>
 
@@ -434,7 +494,9 @@
     </div>
   </div>
 
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Floating Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
   <script src="/static/i18n.js"></script>
   <script src="/static/maps.js"></script>
   <script src="/static/whatsapp.js"></script>
