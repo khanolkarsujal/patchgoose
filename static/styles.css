@@ -53,6 +53,7 @@ a:hover {
 /* Top bar */
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -64,8 +65,11 @@ a:hover {
 
 .brand-wrap {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .brand {
@@ -209,6 +213,7 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  max-width: 100%;
 }
 
 .pill-active {
