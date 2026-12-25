@@ -195,6 +195,14 @@
         mapAdapter.panTo(c.lat, c.lng, 17);
       });
 
+      const waPicker = typeof createWardPicker === "function" ? createWardPicker() : null;
+      if (waPicker) {
+        waPicker.style.maxWidth = "100%";
+        const sel = waPicker.querySelector("select");
+        if (sel) sel.style.maxWidth = "100%";
+        btns.appendChild(waPicker);
+      }
+
       const waBtn = document.createElement("button");
       waBtn.type = "button";
       waBtn.className = "btn btn-sm btn-whatsapp";
@@ -202,7 +210,9 @@
       waBtn.addEventListener("click", function () {
         if (typeof openWhatsAppForward === "function") {
           const lang = i18n.getLang();
-          openWhatsAppForward(c, lang === "hi" || lang === "mr" ? lang : "en");
+          const wardEntry = waPicker ? waPicker.getSelectedWard() : null;
+          const phone = wardEntry && wardEntry.phone ? String(wardEntry.phone).replace(/\D/g, "") : "";
+          openWhatsAppForward(c, lang === "hi" || lang === "mr" ? lang : "en", phone, wardEntry);
         }
       });
 
@@ -269,6 +279,7 @@
 
   document.addEventListener("DOMContentLoaded", async function () {
     await i18n.init();
+    if (typeof loadPmcWards === "function") loadPmcWards();
     await loadPublicConfig();
 
     await mapAdapter.initMainMap("live-map-canvas", publicConfig, {

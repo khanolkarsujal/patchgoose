@@ -270,13 +270,23 @@
         openDetailModal(c.id);
       });
 
+      const waPicker = typeof createWardPicker === "function" ? createWardPicker() : null;
+      if (waPicker) {
+        waPicker.style.maxWidth = "100%";
+        const sel = waPicker.querySelector("select");
+        if (sel) sel.style.maxWidth = "100%";
+        rightBtns.appendChild(waPicker);
+      }
+
       const waBtn = document.createElement("button");
       waBtn.type = "button";
       waBtn.className = "btn btn-sm btn-whatsapp";
       waBtn.textContent = "WhatsApp";
       waBtn.addEventListener("click", function () {
         if (typeof openWhatsAppForward === "function") {
-          openWhatsAppForward(c, getWhatsAppLang());
+          const wardEntry = waPicker ? waPicker.getSelectedWard() : null;
+          const phone = wardEntry && wardEntry.phone ? String(wardEntry.phone).replace(/\D/g, "") : "";
+          openWhatsAppForward(c, getWhatsAppLang(), phone, wardEntry);
         }
       });
 
@@ -759,17 +769,34 @@
       container.appendChild(evBox);
     }
 
+    const waRow = document.createElement("div");
+    waRow.style.display = "flex";
+    waRow.style.flexWrap = "wrap";
+    waRow.style.alignItems = "center";
+    waRow.style.gap = "8px";
+    waRow.style.marginBottom = "14px";
+
+    const waDetailPicker = typeof createWardPicker === "function" ? createWardPicker() : null;
+    if (waDetailPicker) {
+      waDetailPicker.style.maxWidth = "100%";
+      const sel = waDetailPicker.querySelector("select");
+      if (sel) sel.style.maxWidth = "100%";
+      waRow.appendChild(waDetailPicker);
+    }
+
     const waDetailBtn = document.createElement("button");
     waDetailBtn.type = "button";
     waDetailBtn.className = "btn btn-sm btn-whatsapp";
-    waDetailBtn.style.marginBottom = "14px";
     waDetailBtn.textContent = "Forward on WhatsApp";
     waDetailBtn.addEventListener("click", function () {
       if (typeof openWhatsAppForward === "function") {
-        openWhatsAppForward(c, getWhatsAppLang());
+        const wardEntry = waDetailPicker ? waDetailPicker.getSelectedWard() : null;
+        const phone = wardEntry && wardEntry.phone ? String(wardEntry.phone).replace(/\D/g, "") : "";
+        openWhatsAppForward(c, getWhatsAppLang(), phone, wardEntry);
       }
     });
-    container.appendChild(waDetailBtn);
+    waRow.appendChild(waDetailBtn);
+    container.appendChild(waRow);
 
     const actionStatus = document.createElement("div");
     actionStatus.className = "notice";
