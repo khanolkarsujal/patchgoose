@@ -1,0 +1,82 @@
+[
+  {
+    "ward": "Ward 1",
+    "sub_ward": "Prabhag 1 — Kalas / Dhanori / Remaining Lohgaon",
+    "ward_office": "Nagar Road - Wagholi Ward Office",
+    "corporator": "",
+    "phone": "917262001034",
+    "office_email": "info@punecorporation.org",
+    "source_url": "https://www.pmc.gov.in",
+    "whatsapp_verified": false
+  },
+  {
+    "ward": "Ward 2",
+    "sub_ward": "Prabhag 2 — Phulenagar / Nagpur Chawl",
+    "ward_office": "Nagar Road - Wagholi Ward Office",
+    "corporator": "",
+    "phone": "917262001034",
+    "office_email": "info@punecorporation.org",
+    "source_url": "https://www.pmc.gov.in",
+    "whatsapp_verified": false
+  },
+  {
+    "ward": "Ward 3",
+    "sub_ward": "Prabhag 3 — Viman Nagar / Lohgaon",
+    "ward_office": "Nagar Road - Wagholi Ward Office",
+    "corporator": "",
+    "phone": "917262001034",
+    "office_email": "info@punecorporation.org",
+    "source_url": "https://www.pmc.gov.in",
+    "whatsapp_verified": false
+  },
+  {
+    "ward": "Ward 4",
+    "sub_ward": "Prabhag 4 — Kharadi / Wagholi",
+    "ward_office": "Yerawada - Vadgaonsheri Ward Office",
+    "corporator": "",
+    "phone": "02025501000",
+    "office_email": "info@punecorporation.org",
+    "source_url": "https://www.pmc.gov.in",
+    "whatsapp_verified": false
+  },
+  {
+    "ward": "Ward 5",
+    "sub_ward": "Prabhag 5 — Kalyaninagar / Vadgaon Sheri",
+    "ward_office": "Yerawada - Vadgaonsheri Ward Office",
+    "corporator": "",
+    "phone": "02025501000",
+    "office_email": "info@punecorporation.org",
+    "source_url": "https://www.pmc.gov.in",
+    "whatsapp_verified": false
+  },
+  {
+    "ward": "Ward 6",
+    "sub_ward": "Prabhag 6 — Yerawada / Gandhinagar",
+    "ward_office": "Yerawada - Vadgaonsheri Ward Office",
+    "corporator": "",
+    "phone": "02025501000",
+    "office_email": "info@punecorporation.org",
+    "source_url": "https://www.pmc.gov.in",
+    "whatsapp_verified": false
+  },
+  {
+    "ward": "PMC Fallback — Nagar Road",
+    "sub_ward": "Nagar Road - Wagholi Ward Office",
+    "ward_office": "Nagar Road - Wagholi Ward Office",
+    "corporator": "",
+    "phone": "02025509000",
+    "office_email": "info@punecorporation.org",
+    "source_url": "https://www.pmc.gov.in",
+    "whatsapp_verified": false
+  },
+  {
+    "ward": "PMC Fallback — Yerawada",
+    "sub_ward": "Yerawada - Vadgaonsheri Ward Office",
+    "ward_office": "Yerawada - Vadgaonsheri Ward Office",
+    "corporator": "",
+    "phone": "02025501000",
+    "office_email": "info@punecorporation.org",
+    "source_url": "https://www.pmc.gov.in",
+    "whatsapp_verified": false
+  }
+]

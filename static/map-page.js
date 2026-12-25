@@ -12,6 +12,113 @@
   let pickMode = false;
   let pickedCoord = null;
   let currentItems = [];
+  let hotspotLayer = null;
+  let hotspotsEnabled = true;
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function distanceMeters(aLat, aLng, bLat, bLng) {
+    const toRad = function (deg) { return (deg * Math.PI) / 180; };
+    const r = 6371000;
+    const dLat = toRad(bLat - aLat);
+    const dLng = toRad(bLng - aLng);
+    const s =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * r * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+  }
+
+  function renderHotspots(map, complaints) {
+    if (!map || typeof window.L === "undefined") return null;
+
+    if (!hotspotLayer) {
+      hotspotLayer = window.L.layerGroup().addTo(map);
+    } else {
+      hotspotLayer.clearLayers();
+    }
+
+    const radiusM = 150;
+    const valid = (complaints || []).filter(function (c) {
+      return Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng));
+    });
+    const visited = new Set();
+    const accent = cssVar("--accent-primary");
+
+    for (let i = 0; i < valid.length; i += 1) {
+      if (visited.has(i)) continue;
+      visited.add(i);
+
+      const cluster = [valid[i]];
+      for (let j = i + 1; j < valid.length; j += 1) {
+        if (visited.has(j)) continue;
+        const dist = distanceMeters(
+          Number(valid[i].lat),
+          Number(valid[i].lng),
+          Number(valid[j].lat),
+          Number(valid[j].lng)
+        );
+        if (dist <= radiusM) {
+          visited.add(j);
+          cluster.push(valid[j]);
+        }
+      }
+
+      if (cluster.length < 2) continue;
+
+      const avgLat = cluster.reduce(function (s, c) { return s + Number(c.lat); }, 0) / cluster.length;
+      const avgLng = cluster.reduce(function (s, c) { return s + Number(c.lng); }, 0) / cluster.length;
+
+      const circle = window.L.circle([avgLat, avgLng], {
+        radius: radiusM,
+        color: accent,
+        fillColor: accent,
+        fillOpacity: 0.2,
+        weight: 2,
+      });
+
+      const makePopup = function () {
+        const popup = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = cluster.length + " complaints";
+        const list = document.createElement("ul");
+        list.className = "hotspot-popup-list";
+        cluster.forEach(function (c) {
+          const item = document.createElement("li");
+          item.textContent = "#" + (c.id ?? "-") + " · " + i18n.categoryLabel(c.category);
+          list.appendChild(item);
+        });
+        popup.appendChild(title);
+        popup.appendChild(list);
+        return popup;
+      };
+
+      circle.bindPopup(makePopup());
+      circle.addTo(hotspotLayer);
+
+      const pin = document.createElement("div");
+      pin.className = "hotspot-pin";
+      pin.textContent = "!" + cluster.length;
+
+      const hotspotMarker = window.L.marker([avgLat, avgLng], {
+        icon: window.L.divIcon({
+          className: "hotspot-icon",
+          html: pin.outerHTML,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+        }),
+      });
+      hotspotMarker.bindPopup(makePopup());
+      hotspotMarker.addTo(hotspotLayer);
+    }
+
+    return hotspotLayer;
+  }
+
+  function syncHotspots() {
+    renderHotspots(mapAdapter.getLeafletMap(), hotspotsEnabled ? currentItems : []);
+  }
 
   function showNotice(msg, type) {
     const el = document.getElementById("map-notice");
@@ -76,6 +183,7 @@
 
       const btns = document.createElement("div");
       btns.style.display = "flex";
+      btns.style.flexWrap = "wrap";
       btns.style.gap = "6px";
       btns.style.marginTop = "4px";
 
@@ -87,12 +195,34 @@
         mapAdapter.panTo(c.lat, c.lng, 17);
       });
 
+      const waPicker = typeof createWardPicker === "function" ? createWardPicker() : null;
+      if (waPicker) {
+        waPicker.style.maxWidth = "100%";
+        const sel = waPicker.querySelector("select");
+        if (sel) sel.style.maxWidth = "100%";
+        btns.appendChild(waPicker);
+      }
+
+      const waBtn = document.createElement("button");
+      waBtn.type = "button";
+      waBtn.className = "btn btn-sm btn-whatsapp";
+      waBtn.textContent = "WhatsApp";
+      waBtn.addEventListener("click", function () {
+        if (typeof openWhatsAppForward === "function") {
+          const lang = i18n.getLang();
+          const wardEntry = waPicker ? waPicker.getSelectedWard() : null;
+          const phone = wardEntry && wardEntry.phone ? String(wardEntry.phone).replace(/\D/g, "") : "";
+          openWhatsAppForward(c, lang === "hi" || lang === "mr" ? lang : "en", phone, wardEntry);
+        }
+      });
+
       const detailLink = document.createElement("a");
       detailLink.className = "btn btn-sm btn-primary";
       detailLink.href = "/?complaint=" + encodeURIComponent(c.id);
       detailLink.textContent = i18n.t("details_btn");
 
       btns.appendChild(focusBtn);
+      btns.appendChild(waBtn);
       btns.appendChild(detailLink);
       row.appendChild(btns);
       list.appendChild(row);
@@ -134,6 +264,7 @@
       currentItems = payload.data.items || [];
       renderSidebar(currentItems);
       mapAdapter.renderMarkers(currentItems);
+      syncHotspots();
     } catch (err) {
       showNotice(i18n.t("err_network", { reason: err.message }), "error");
     }
@@ -148,6 +279,7 @@
 
   document.addEventListener("DOMContentLoaded", async function () {
     await i18n.init();
+    if (typeof loadPmcWards === "function") loadPmcWards();
     await loadPublicConfig();
 
     await mapAdapter.initMainMap("live-map-canvas", publicConfig, {
@@ -160,9 +292,27 @@
 
     await loadMapComplaints();
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const focusComplaintId = Number(urlParams.get("complaint"));
+    const focusLat = Number(urlParams.get("lat"));
+    const focusLng = Number(urlParams.get("lng"));
+    if (focusComplaintId) {
+      const target = currentItems.find(function (item) {
+        return Number(item.id) === focusComplaintId;
+      });
+      if (target) {
+        mapAdapter.panTo(target.lat, target.lng, 17);
+      } else if (!Number.isNaN(focusLat) && !Number.isNaN(focusLng) && focusLat !== 0) {
+        mapAdapter.panTo(focusLat, focusLng, 17);
+      }
+    } else if (!Number.isNaN(focusLat) && !Number.isNaN(focusLng) && urlParams.has("lat")) {
+      mapAdapter.panTo(focusLat, focusLng, 17);
+    }
+
     i18n.onChange(function () {
       renderSidebar(currentItems);
       mapAdapter.renderMarkers(currentItems);
+      syncHotspots();
     });
 
     ["map-cat-filter", "map-status-filter", "map-sev-filter"].forEach(function (id) {
@@ -181,6 +331,11 @@
 
     document.getElementById("live-traffic-toggle").addEventListener("change", function (ev) {
       mapAdapter.setTrafficEnabled(Boolean(ev.target.checked));
+    });
+
+    document.getElementById("live-hotspots-toggle").addEventListener("change", function (ev) {
+      hotspotsEnabled = Boolean(ev.target.checked);
+      syncHotspots();
     });
 
     document.getElementById("map-my-loc-btn").addEventListener("click", function () {
@@ -265,4 +420,6 @@
       window.location.href = url;
     });
   });
+
+  window.renderHotspots = renderHotspots;
 })();

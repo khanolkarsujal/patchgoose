@@ -132,7 +132,8 @@ def test_complete_five_role_municipal_journey(
         # Citizen sees complaint in My Complaints & Live Civic Map feed
         mine = client.get("/api/complaints", params={"mine": "true"})
         assert mine.status_code == 200
-        assert any(c["id"] == cid for c in mine.json()["data"])
+        matched = [c for c in mine.json()["data"] if c["id"] == cid]
+        assert matched and matched[0]["reported_by"] == "Aarav Kulkarni"
 
         cmap = client.get("/api/map/complaints", params={"category": "drainage", "severity": 5})
         assert cmap.status_code == 200

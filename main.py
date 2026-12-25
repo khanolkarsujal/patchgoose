@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -22,12 +23,16 @@ import security
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
-UPLOADS_DIR = BASE_DIR / "uploads"
-BACKUPS_DIR = BASE_DIR / "backups"
+_RAILWAY_VOL = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
+UPLOADS_DIR = Path(
+    os.environ.get("UPLOAD_DIR", "").strip()
+    or (Path(_RAILWAY_VOL) / "uploads" if _RAILWAY_VOL else BASE_DIR / "uploads")
+)
+BACKUPS_DIR = Path(_RAILWAY_VOL) / "backups" if _RAILWAY_VOL else BASE_DIR / "backups"
 
 STATIC_DIR.mkdir(exist_ok=True)
-UPLOADS_DIR.mkdir(exist_ok=True)
-BACKUPS_DIR.mkdir(exist_ok=True)
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def ok_response(data: Any, status_code: int = 200) -> JSONResponse:
@@ -178,8 +183,13 @@ async def security_headers_and_general_rate_limit(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if path.startswith("/api/auth/") or path.startswith("/api/admin/"):
-        response.headers["Cache-Control"] = "no-store"
+    if (
+        path in ("/", "/admin", "/map")
+        or path.startswith("/api/auth/")
+        or path.startswith("/api/admin/")
+        or (path.startswith("/static/") and not path.startswith("/static/images/"))
+    ):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
 
 

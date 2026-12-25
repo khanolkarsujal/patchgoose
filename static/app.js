@@ -576,6 +576,14 @@
         handleOptimisticHonk(c, honkBtn, honkText);
       });
 
+      const waPicker = typeof createWardPicker === "function" ? createWardPicker() : null;
+      if (waPicker) {
+        waPicker.style.maxWidth = "100%";
+        const sel = waPicker.querySelector("select");
+        if (sel) sel.style.maxWidth = "100%";
+        rightBtns.appendChild(waPicker);
+      }
+
       const waBtn = document.createElement("button");
       waBtn.type = "button";
       waBtn.className = "share-pill share-pill-wa";

@@ -5,6 +5,7 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Iterator
 
 from rules import compute_honk_breakdown
@@ -53,9 +54,22 @@ ALLOWED_SORT_FIELDS: dict[str, str] = {
 }
 
 
+def _resolve_db_path(db_path: str | None = None) -> str:
+    if db_path:
+        return db_path
+    explicit = (os.environ.get("PATCHGOOSE_DB") or os.environ.get("DB_PATH") or "").strip()
+    if explicit:
+        return explicit
+    vol = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
+    if vol:
+        return str(Path(vol) / "patchgoose.db")
+    return DEFAULT_DB_PATH
+
+
 @contextmanager
 def get_conn(db_path: str | None = None) -> Iterator[sqlite3.Connection]:
-    path = db_path or os.environ.get("PATCHGOOSE_DB", DEFAULT_DB_PATH)
+    path = _resolve_db_path(db_path)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -299,6 +313,15 @@ def _enrich_complaint(
         ).fetchone()
         dept_name = drow["name"] if drow else None
 
+    reporter_name = raw.get("reporter_full_name") or raw.get("reporter_username")
+    if reporter_name is None and raw.get("created_by_user_id"):
+        urow = conn.execute(
+            "SELECT username, full_name FROM users WHERE id = ?",
+            (raw["created_by_user_id"],),
+        ).fetchone()
+        if urow:
+            reporter_name = urow["full_name"] or urow["username"]
+
     public_item: dict[str, Any] = {
         "id": raw["id"],
         "title": raw.get("title") or "",
@@ -322,6 +345,7 @@ def _enrich_complaint(
         "is_sample": bool(raw["is_sample"]),
         "created_at": raw["created_at"],
         "created_by_user_id": raw.get("created_by_user_id"),
+        "reported_by": reporter_name or "",
         "supporters": supporter_count,
         "honk_level": honk["total"],
         "honk_breakdown": honk,
@@ -385,9 +409,11 @@ def list_complaints(
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     query = f"""
-        SELECT c.*, d.name AS department_name
+        SELECT c.*, d.name AS department_name,
+               u.username AS reporter_username, u.full_name AS reporter_full_name
         FROM complaints c
         LEFT JOIN departments d ON d.id = c.department_id
+        LEFT JOIN users u ON u.id = c.created_by_user_id
         {where_sql}
         ORDER BY {order_sql}
     """
@@ -412,9 +438,11 @@ def get_complaint(
     with get_conn(db_path) as conn:
         row = conn.execute(
             """
-            SELECT c.*, d.name AS department_name
+            SELECT c.*, d.name AS department_name,
+                   u.username AS reporter_username, u.full_name AS reporter_full_name
             FROM complaints c
             LEFT JOIN departments d ON d.id = c.department_id
+            LEFT JOIN users u ON u.id = c.created_by_user_id
             WHERE c.id = ?
             """,
             (complaint_id,),

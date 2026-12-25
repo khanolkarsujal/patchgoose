@@ -30,7 +30,7 @@ def test_translation_files_complete_and_consistent() -> None:
 
 
 def test_no_unsafe_innerhtml_in_frontend_scripts() -> None:
-    for js_file in ("app.js", "admin.js", "i18n.js", "maps.js", "map-page.js"):
+    for js_file in ("app.js", "admin.js", "i18n.js", "maps.js", "map-page.js", "motion.js"):
         source = (STATIC_DIR / js_file).read_text(encoding="utf-8")
         assert "innerHTML" not in source, f"Found innerHTML in {js_file}"
 
@@ -43,6 +43,13 @@ def test_civic_image_assets_present() -> None:
         "role-officer.jpg",
         "role-admin.jpg",
         "role-verifier.jpg",
+        "cat-water_leaks.jpg",
+        "cat-potholes.jpg",
+        "cat-garbage.jpg",
+        "cat-broken_streetlights.jpg",
+        "cat-drainage.jpg",
+        "cat-other.jpg",
+        "profile-municipal.jpg",
         "ATTRIBUTION.md",
     ):
         path = img_dir / fname
@@ -72,6 +79,7 @@ def test_pages_assets_and_multilingual_description_preservation(
             "/static/map-page.js",
             "/static/app.js",
             "/static/admin.js",
+            "/static/motion.js",
             "/static/languages/en.json",
             "/static/languages/hi.json",
             "/static/languages/mr.json",

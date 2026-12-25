@@ -665,5 +665,8 @@
     initPickerMap: initPickerMap,
     setPickerPin: setPickerPin,
     getDirectionsUrl: getDirectionsUrl,
+    getLeafletMap: function () {
+      return lMainMap;
+    },
   };
 })();
