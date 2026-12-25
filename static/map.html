@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patchgoose — Live Civic Map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar topbar-wide">
+    <div class="brand-wrap">
+      <a href="/" class="brand" data-i18n="app_name">Patchgoose</a>
+      <span class="badge badge-accent" data-i18n="nav_map">Live Civic Map</span>
+      <span id="map-role-badge" class="badge">Citizen</span>
+    </div>
+    <div class="topbar-controls">
+      <select id="lang-select" class="lang-select" aria-label="Language">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी</option>
+        <option value="mr">मराठी</option>
+      </select>
+      <a href="/" class="btn btn-sm" data-i18n="nav_citizen_view">Citizen Portal</a>
+      <a href="/admin" class="btn btn-sm" data-i18n="nav_admin_login">Staff Portal</a>
+    </div>
+  </header>
+
+  <main class="container map-page-shell">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:10px;">
+      <div>
+        <h1 class="section-title" style="margin-bottom:4px;" data-i18n="map_section_title">Live Civic Map</h1>
+        <p class="muted" style="margin:0;" data-i18n="map_page_subtitle">Real-time synchronized civic map with role-based visibility, map types, and location selection.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="map-my-loc-btn" type="button" class="btn btn-sm" data-i18n="use_my_location">Use My Location</button>
+        <button id="map-pick-mode-btn" type="button" class="btn btn-primary btn-sm" data-i18n="map_create_from_map_btn">Pick Location on Map to Report</button>
+        <button id="map-fullscreen-btn" type="button" class="btn btn-sm">Fullscreen</button>
+      </div>
+    </div>
+
+    <div id="map-notice" class="notice" style="margin-top:12px;" hidden></div>
+
+    <!-- Create Complaint From Map Picker Bar -->
+    <div id="map-picker-bar" class="card" style="margin-top:12px;" hidden>
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+        <div>
+          <strong data-i18n="map_pick_hint">Click anywhere on the map or drag the pin to set the exact issue coordinates.</strong>
+          <div id="picked-coords-label" class="muted mono"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="confirm-map-pin-btn" type="button" class="btn btn-primary btn-sm" disabled data-i18n="map_confirm_pin_btn">Confirm Location &amp; Open Report Form</button>
+          <button id="cancel-map-pin-btn" type="button" class="btn btn-sm" data-i18n="modal_close">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map Filters & Controls Bar -->
+    <div class="map-controls-bar">
+      <input id="map-search-input" type="text" style="flex:1; min-width:190px;" data-i18n-placeholder="map_search_placeholder" placeholder="Search area, landmark, or complaint #..." />
+      <select id="map-cat-filter" aria-label="Category">
+        <option value="" data-i18n="map_all_categories">All categories</option>
+        <option value="potholes" data-i18n="cat_potholes">Road / Pothole</option>
+        <option value="garbage" data-i18n="cat_garbage">Garbage</option>
+        <option value="water_leaks" data-i18n="cat_water_leaks">Water Leakage</option>
+        <option value="broken_streetlights" data-i18n="cat_broken_streetlights">Streetlight</option>
+        <option value="drainage" data-i18n="cat_drainage">Drainage</option>
+        <option value="other" data-i18n="cat_other">Other</option>
+      </select>
+      <select id="map-status-filter" aria-label="Status">
+        <option value="" data-i18n="filter_all">All</option>
+        <option value="Open" data-i18n="status_open">Open</option>
+        <option value="Assigned" data-i18n="status_assigned">Assigned</option>
+        <option value="Awaiting verification" data-i18n="status_awaiting_verification">Awaiting verification</option>
+        <option value="Closed" data-i18n="status_closed">Closed</option>
+      </select>
+      <select id="map-sev-filter" aria-label="Severity">
+        <option value="" data-i18n="map_all_severities">All severities</option>
+        <option value="1" data-i18n="sev_1">1 — Minor</option>
+        <option value="2" data-i18n="sev_2">2 — Low</option>
+        <option value="3" data-i18n="sev_3">3 — Moderate</option>
+        <option value="4" data-i18n="sev_4">4 — High</option>
+        <option value="5" data-i18n="sev_5">5 — Urgent</option>
+      </select>
+      <select id="map-type-select" aria-label="Map view">
+        <option value="roadmap" data-i18n="map_type_roadmap">Street / Map</option>
+        <option value="satellite" data-i18n="map_type_satellite">Satellite</option>
+        <option value="terrain" data-i18n="map_type_terrain">Terrain</option>
+      </select>
+      <label class="toggle-label">
+        <input id="live-traffic-toggle" type="checkbox" />
+        <span data-i18n="map_traffic_toggle">Traffic layer</span>
+      </label>
+    </div>
+
+    <!-- Sidebar + Map Workspace -->
+    <div class="map-workspace">
+      <aside class="map-sidebar" aria-label="Complaints List">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong data-i18n="complaints_title">Complaints</strong>
+          <span id="sidebar-count" class="mono muted">0</span>
+        </div>
+        <div id="map-sidebar-list" class="form-stack" style="gap:8px;"></div>
+      </aside>
+
+      <section id="live-map-card" class="map-card" style="margin-bottom:0; position:relative;" aria-label="Interactive Map Canvas">
+        <button id="map-exit-fs-btn" type="button" class="btn btn-sm map-exit-fs-btn" hidden data-i18n="modal_close">Close</button>
+        <div id="live-map-canvas"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/i18n.js"></script>
+  <script src="/static/maps.js"></script>
+  <script src="/static/map-page.js"></script>
+</body>
+</html>

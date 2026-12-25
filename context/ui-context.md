@@ -19,11 +19,11 @@ Light only. Warm, friendly and spacious: cream background, large serif headlines
 
 ## Typography
 
-| Role      | Font             | Variable       |
-| --------- | ---------------- | -------------- |
-| Headlines | Instrument Serif | `--font-serif` |
-| UI text   | Inter            | `--font-sans`  |
-| Code/mono | JetBrains Mono   | `--font-mono`  |
+| Role      | Font                                 | Variable       |
+| --------- | ------------------------------------ | -------------- |
+| Headlines | Instrument Serif                     | `--font-serif` |
+| UI text   | Inter + Noto Sans Devanagari         | `--font-sans`  |
+| Code/mono | JetBrains Mono                       | `--font-mono`  |
 
 Sizes: hero 56 px (36 px on phones), section title 32 px, body 16 px, small 14 px.
 
@@ -42,11 +42,11 @@ None. Small custom CSS in `static/styles.css`.
 
 ## Layout Patterns
 
-- Top bar: name on the left, "Report a problem" button on the right.
-- Home: centred headline, one button, then the map and complaint cards.
-- Report: one-column form.
-- Detail: before and after photos side by side (stacked on phones).
-- Admin: table sorted by honk level.
+- Top bar: Patchgoose brand + Home / Map / Complaints / Privacy / Admin Login on the left, Language selector (English / हिन्दी / मराठी) and "Report a Problem" button on the right.
+- Home: centred headline, primary CTA button, interactive Google Map (with Traffic toggle & graceful fallback), complaint cards, and Citizen Privacy notice.
+- Report: one-column modal form with Places search, Google Map picker / geolocation, coordinates, detected address, and confirmation checkbox.
+- Detail: before and after photos side by side (stacked on phones), Get Directions links (Driving / Walking / Cycling), Honk breakdown, on-site verification controls, and status timeline.
+- Admin: Argon2id login screen, statistics strip, role-aware tabs (Complaint Queue, Audit Logs, Users & Departments, Backups & Privacy).
 
 ## Icons
 
