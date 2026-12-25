@@ -1341,11 +1341,20 @@
       popLink.href = "/admin?tab=" + encodeURIComponent(tabName);
     }
     const showQueuePane = ["queue", "assignments", "verification"].includes(tabName);
+    const noticePanel = document.getElementById("city-notice-panel");
+    if (noticePanel) {
+      noticePanel.hidden = tabName === "analytics";
+    }
     document.getElementById("tab-queue").hidden = !showQueuePane;
     ["departments", "analytics", "audit", "users", "backups"].forEach(function (name) {
       const el = document.getElementById("tab-" + name);
       if (el) el.hidden = name !== tabName;
     });
+    if (tabName === "notice") {
+      loadCityNotice();
+      const input = document.getElementById("city-notice-input");
+      if (input) input.focus();
+    }
     if (showQueuePane) {
       if (allQueueItems.length > 0) {
         applyQueueFilters();

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import random
 from datetime import datetime, timezone
 from typing import Any
 
@@ -193,3 +194,38 @@ def validate_verification_eligibility(
             f"(currently {round(distance, 1)} m away)."
         )
     return round(distance, 1)
+
+
+def rank_feed_complaints(
+    items: list[dict[str, Any]],
+    seed: int | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Social 'For You' ranking: balances priority, freshness, actionability, and per-visit variety."""
+    rng = random.Random(seed) if seed is not None else random.Random()
+    current = now or datetime.now(timezone.utc)
+
+    def _score(item: dict[str, Any]) -> float:
+        honk = float(item.get("honk_level", 0))
+        status = str(item.get("status", "Open"))
+
+        created_raw = item.get("created_at")
+        age_hours = 72.0
+        if created_raw:
+            try:
+                created_dt = datetime.fromisoformat(str(created_raw))
+                if created_dt.tzinfo is None:
+                    created_dt = created_dt.replace(tzinfo=timezone.utc)
+                age_hours = max(0.0, (current - created_dt).total_seconds() / 3600.0)
+            except ValueError:
+                age_hours = 72.0
+
+        recency_boost = max(0.0, 28.0 - (age_hours * 0.25))
+        action_boost = 14.0 if status == "Awaiting verification" else (6.0 if status == "Assigned" else 0.0)
+        closed_penalty = -18.0 if status == "Closed" else 0.0
+        jitter = rng.uniform(0.0, 35.0)
+        return (honk * 0.45) + recency_boost + action_boost + closed_penalty + jitter
+
+    ranked = list(items)
+    ranked.sort(key=_score, reverse=True)
+    return ranked

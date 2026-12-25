@@ -24,7 +24,10 @@
   let allComplaints = [];
   let activeStatus = "";
   let activeScope = "all"; // "all" | "mine"
-  let activeSort = "newest";
+  let activeSort = "feed";
+  let feedSeed = Math.floor(Math.random() * 1000000) + 1;
+  const PAGE_SIZE = 10;
+  let visibleCount = PAGE_SIZE;
   let activeSearch = "";
   let activeHashtag = "";
   let activeDetailId = null;
@@ -79,6 +82,27 @@
     }
   }
 
+  function getMyReportsSet() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("patchgoose_my_reports") || "[]");
+      return new Set(Array.isArray(raw) ? raw.map(Number) : []);
+    } catch (_e) {
+      return new Set();
+    }
+  }
+
+  function saveMyReportId(id) {
+    const num = Number(id);
+    if (!num) return;
+    const set = getMyReportsSet();
+    set.add(num);
+    try {
+      localStorage.setItem("patchgoose_my_reports", JSON.stringify(Array.from(set)));
+    } catch (_e) {
+      // Ignore storage failures
+    }
+  }
+
   function haversineMeters(lat1, lng1, lat2, lng2) {
     const R = 6371000;
     const toRad = (deg) => (deg * Math.PI) / 180;
@@ -94,6 +118,41 @@
     if (!Number.isFinite(meters)) return "";
     if (meters < 1000) return Math.round(meters) + " m away";
     return (meters / 1000).toFixed(1) + " km away";
+  }
+
+  const KNOWN_WARDS = [
+    ["Shivajinagar, Pune", 18.5308, 73.8475],
+    ["Laxmi Road, Pune", 18.5158, 73.8562],
+    ["FC Road, Pune", 18.5226, 73.8415],
+    ["Kothrud, Pune", 18.5074, 73.8077],
+    ["Koregaon Park, Pune", 18.5362, 73.8939],
+    ["Baner, Pune", 18.5590, 73.7868],
+    ["Viman Nagar, Pune", 18.5679, 73.9143],
+    ["Camp MG Road, Pune", 18.5196, 73.8787],
+    ["Deccan Gymkhana, Pune", 18.5167, 73.8412],
+    ["Aundh, Pune", 18.5580, 73.8075],
+    ["Hadapsar, Pune", 18.5089, 73.9259],
+    ["Swargate, Pune", 18.5018, 73.8636],
+  ];
+
+  function resolveFriendlyLocation(c) {
+    const raw = String((c && c.address_text) || "").trim();
+    if (raw && !/^\d+\.\d+\s*,\s*\d+\.\d+$/.test(raw) && !/^\d{1,3}(\.\d{1,3}){3}$/.test(raw)) {
+      return raw;
+    }
+    const lat = Number(c && c.lat);
+    const lng = Number(c && c.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return "Pune";
+    let bestName = "Pune";
+    let bestDist = Infinity;
+    KNOWN_WARDS.forEach(function (w) {
+      const d = haversineMeters(lat, lng, w[1], w[2]);
+      if (d < bestDist) {
+        bestDist = d;
+        bestName = w[0];
+      }
+    });
+    return bestDist <= 15000 ? bestName : "Pune";
   }
 
   function formatRelativeTime(iso) {
@@ -375,6 +434,13 @@
   function getFilteredComplaints() {
     let items = allComplaints.slice();
 
+    if (activeScope === "mine") {
+      const myIds = getMyReportsSet();
+      items = items.filter(function (c) {
+        return myIds.has(Number(c.id)) || (currentUser && Number(c.created_by_user_id) === Number(currentUser.id));
+      });
+    }
+
     if (activeSearch.trim()) {
       const q = activeSearch.trim().toLowerCase();
       items = items.filter(function (c) {
@@ -403,7 +469,9 @@
     stream.textContent = "";
 
     const items = getFilteredComplaints();
+    const sentinel = document.getElementById("feed-scroll-sentinel");
     if (items.length === 0) {
+      if (sentinel) sentinel.hidden = true;
       const empty = document.createElement("div");
       empty.className = "card";
       empty.style.textAlign = "center";
@@ -411,7 +479,9 @@
       const p = document.createElement("p");
       p.className = "muted";
       p.style.margin = "0 0 12px";
-      p.textContent = i18n.t("empty_complaints");
+      p.textContent = activeScope === "mine"
+        ? "You haven't posted any issues from this browser yet. Tap + Report Issue to start!"
+        : i18n.t("empty_complaints");
       empty.appendChild(p);
       if (activeHashtag) {
         const clearBtn = document.createElement("button");
@@ -428,8 +498,10 @@
     }
 
     const honkedSet = getHonkedSet();
+    const slice = items.slice(0, visibleCount);
+    const frag = document.createDocumentFragment();
 
-    items.forEach(function (c) {
+    slice.forEach(function (c) {
       const card = document.createElement("article");
       card.className = "feed-card";
 
@@ -569,14 +641,48 @@
       appendTextWithHashtags(desc, c.description);
       body.appendChild(desc);
 
-      const locRow = document.createElement("div");
-      locRow.className = "feed-loc-row";
-      locRow.appendChild(msIcon("location_on"));
-      const locText = document.createElement("span");
-      locText.textContent =
-        c.address_text || Number(c.lat).toFixed(4) + ", " + Number(c.lng).toFixed(4);
-      locRow.appendChild(locText);
-      body.appendChild(locRow);
+      const tagsRow = document.createElement("div");
+      tagsRow.className = "feed-tags-row";
+
+      const areaName = resolveFriendlyLocation(c);
+      const locBtn = document.createElement("button");
+      locBtn.type = "button";
+      locBtn.className = "location-tag-pill";
+      locBtn.title = "Filter feed by " + areaName;
+      locBtn.appendChild(msIcon("location_on"));
+      const locSpan = document.createElement("span");
+      locSpan.textContent = areaName;
+      locBtn.appendChild(locSpan);
+      locBtn.addEventListener("click", function () {
+        const searchEl = document.getElementById("feed-search-input");
+        const shortArea = areaName.split(",")[0].trim();
+        activeSearch = shortArea;
+        if (searchEl) searchEl.value = shortArea;
+        visibleCount = PAGE_SIZE;
+        renderFeed();
+        showToast("Showing issues in " + shortArea, "info");
+      });
+      tagsRow.appendChild(locBtn);
+
+      if (Number(c.severity) >= 4 && c.status !== "Closed") {
+        const urgentTag = document.createElement("span");
+        urgentTag.className = "signal-tag signal-tag-urgent";
+        urgentTag.appendChild(msIcon("priority_high", "ms-18"));
+        const uTxt = document.createElement("span");
+        uTxt.textContent = "Urgent";
+        urgentTag.appendChild(uTxt);
+        tagsRow.appendChild(urgentTag);
+      } else if (c.status === "Closed") {
+        const verifiedTag = document.createElement("span");
+        verifiedTag.className = "signal-tag signal-tag-verified";
+        verifiedTag.appendChild(msIcon("verified", "ms-18"));
+        const vTxt = document.createElement("span");
+        vTxt.textContent = "Verified by Citizens";
+        verifiedTag.appendChild(vTxt);
+        tagsRow.appendChild(verifiedTag);
+      }
+
+      body.appendChild(tagsRow);
 
       body.appendChild(buildStepper(c.status));
 
@@ -586,8 +692,31 @@
       }
 
       card.appendChild(body);
-      stream.appendChild(card);
+      frag.appendChild(card);
     });
+    stream.appendChild(frag);
+    if (sentinel) {
+      sentinel.hidden = items.length <= visibleCount;
+    }
+  }
+
+  function renderCityWins() {
+    const solvedEl = document.getElementById("city-wins-solved");
+    const workingEl = document.getElementById("city-wins-working");
+    const verifyEl = document.getElementById("city-wins-verify");
+    if (!solvedEl || !workingEl || !verifyEl) return;
+
+    let solved = 0;
+    let working = 0;
+    let verify = 0;
+    allComplaints.forEach(function (c) {
+      if (c.status === "Closed") solved += 1;
+      else if (c.status === "Assigned") working += 1;
+      else if (c.status === "Awaiting verification") verify += 1;
+    });
+    solvedEl.textContent = String(solved);
+    workingEl.textContent = String(working);
+    verifyEl.textContent = String(verify);
   }
 
   function renderTopHonked() {
@@ -765,8 +894,8 @@
   async function loadComplaints() {
     const params = new URLSearchParams();
     if (activeStatus) params.set("status", activeStatus);
-    if (activeScope === "mine" && currentUser) params.set("mine", "true");
     params.set("sort", activeSort);
+    if (activeSort === "feed") params.set("seed", String(feedSeed));
 
     try {
       const res = await fetch("/api/complaints?" + params.toString());
@@ -777,9 +906,10 @@
       }
       const data = unwrapData(raw);
       allComplaints = Array.isArray(data) ? data : [];
+      visibleCount = PAGE_SIZE;
       renderFeed();
       renderTopHonked();
-      mapAdapter.renderMarkers(allComplaints, openDetailModal);
+      renderCityWins();
     } catch (err) {
       showToast(i18n.t("err_network", { reason: err.message }), "error");
     }
@@ -842,22 +972,37 @@
     }
 
     if (!currentUser) {
-      const prompt = document.createElement("div");
-      prompt.className = "alert-item";
-      const p = document.createElement("p");
-      p.style.margin = "0 0 8px";
-      p.textContent = "Sign in to receive status updates when your reports are assigned or repaired.";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn btn-primary btn-sm";
-      btn.textContent = i18n.t("sign_in");
-      btn.addEventListener("click", function () {
-        closeAlertsDrawer();
-        openAuthModal();
+      const actionable = allComplaints.filter(function (c) {
+        return c.status === "Awaiting verification" || c.status === "Assigned";
+      }).slice(0, 6);
+      if (actionable.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = i18n.t("no_notifications");
+        body.appendChild(empty);
+        return;
+      }
+      actionable.forEach(function (c) {
+        const item = document.createElement("div");
+        item.className = "alert-item is-unread";
+        item.style.cursor = "pointer";
+        const msg = document.createElement("div");
+        msg.textContent = c.status === "Awaiting verification"
+          ? "Needs your on-site check: " + (c.title || c.description)
+          : "Gov Crew Working: " + (c.title || c.description);
+        const ts = document.createElement("div");
+        ts.className = "muted";
+        ts.style.fontSize = "11px";
+        ts.style.marginTop = "4px";
+        ts.textContent = resolveFriendlyLocation(c) + " · " + formatRelativeTime(c.created_at);
+        item.appendChild(msg);
+        item.appendChild(ts);
+        item.addEventListener("click", function () {
+          closeAlertsDrawer();
+          openDetailModal(c.id);
+        });
+        body.appendChild(item);
       });
-      prompt.appendChild(p);
-      prompt.appendChild(btn);
-      body.appendChild(prompt);
       return;
     }
 
@@ -1019,9 +1164,8 @@
 
     const chosen = templates[category] || templates.other;
     const urgencyPrefix = severity >= 4 ? "[Urgent] " : "";
-    document.getElementById("rep-title").value = (urgencyPrefix + chosen.title).slice(0, 140);
-    document.getElementById("rep-description").value = chosen.desc;
-    showToast("AI Write drafted title, description & #hashtags", "success");
+    document.getElementById("rep-description").value = urgencyPrefix + chosen.desc;
+    showToast("AI Write drafted description & #hashtags", "success");
   }
 
   function stopCameraStream() {
@@ -1096,7 +1240,7 @@
 
     mapAdapter.initPickerMap(
       "picker-map",
-      "place-search-input",
+      null,
       {
         google_maps_api_key: publicConfig.google_maps_api_key,
         default_lat: initLat,
@@ -1125,12 +1269,12 @@
 
     const category = document.getElementById("rep-category").value;
     const severity = document.getElementById("rep-severity").value;
-    const title = document.getElementById("rep-title").value.trim();
     const description = document.getElementById("rep-description").value.trim();
+    const firstLine = description.split(/[.!?\n]/)[0].trim();
+    const title = (firstLine || i18n.categoryLabel(category)).slice(0, 80);
     const lat = Number(document.getElementById("rep-lat").value);
     const lng = Number(document.getElementById("rep-lng").value);
     const address = document.getElementById("rep-address").value.trim();
-    const confirmed = document.getElementById("rep-confirm-loc").checked;
 
     if (!description) {
       showNotice(errBox, i18n.t("val_description_required"), "error");
@@ -1138,10 +1282,6 @@
     }
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       showNotice(errBox, i18n.t("val_pick_location"), "error");
-      return;
-    }
-    if (!confirmed) {
-      showNotice(errBox, i18n.t("val_confirm_location"), "error");
       return;
     }
 
@@ -1216,6 +1356,9 @@
         return;
       }
       const data = unwrapData(raw) || {};
+      if (data.id) {
+        saveMyReportId(data.id);
+      }
 
       document.getElementById("report-form").reset();
       capturedPhotoBlob = null;
@@ -1445,39 +1588,6 @@
     document.getElementById("detail-modal").hidden = true;
   }
 
-  /* ------------------------------------------------------------------------
-     Account / Auth Modal
-     ------------------------------------------------------------------------ */
-  function updateAuthUI() {
-    const label = document.getElementById("rail-account-label");
-    const loggedOut = document.getElementById("auth-logged-out-view");
-    const loggedIn = document.getElementById("auth-logged-in-view");
-
-    if (!currentUser) {
-      if (label) label.textContent = "Sign In / Register";
-      if (loggedOut) loggedOut.hidden = false;
-      if (loggedIn) loggedIn.hidden = true;
-      return;
-    }
-
-    const displayName = currentUser.full_name || currentUser.username;
-    if (label) label.textContent = displayName;
-    if (loggedOut) loggedOut.hidden = true;
-    if (loggedIn) loggedIn.hidden = false;
-    document.getElementById("citizen-welcome").textContent = displayName + " ";
-    document.getElementById("citizen-role-badge").textContent = currentUser.role;
-  }
-
-  function openAuthModal() {
-    hideNotice(document.getElementById("auth-error"));
-    updateAuthUI();
-    document.getElementById("auth-modal").hidden = false;
-  }
-
-  function closeAuthModal() {
-    document.getElementById("auth-modal").hidden = true;
-  }
-
   async function refreshSession() {
     try {
       const res = await fetch("/api/auth/me");
@@ -1490,29 +1600,23 @@
     } catch (_e) {
       currentUser = null;
     }
-    updateAuthUI();
     await loadNotifications();
   }
 
   /* ------------------------------------------------------------------------
-     Mobile Bottom Tabs
+     Mobile Bottom Tabs & Infinite Scroll
      ------------------------------------------------------------------------ */
   function setMobileTab(tabName) {
-    const feedCol = document.getElementById("center-feed-col");
-    const rightRail = document.getElementById("right-sticky-rail");
     document.querySelectorAll(".mobile-tab-btn[data-mob-tab]").forEach(function (btn) {
       btn.classList.toggle("is-active", btn.getAttribute("data-mob-tab") === tabName);
     });
+  }
 
-    if (tabName === "map") {
-      feedCol.classList.add("is-hidden-mobile");
-      rightRail.classList.add("is-mobile-map-active");
-      setTimeout(function () {
-        mapAdapter.invalidateSize();
-      }, 60);
-    } else {
-      feedCol.classList.remove("is-hidden-mobile");
-      rightRail.classList.remove("is-mobile-map-active");
+  function loadMorePosts() {
+    const total = getFilteredComplaints().length;
+    if (visibleCount < total) {
+      visibleCount += PAGE_SIZE;
+      renderFeed();
     }
   }
 
@@ -1536,36 +1640,42 @@
     });
     document.getElementById("rail-nav-feed").addEventListener("click", function () {
       activeScope = "all";
+      visibleCount = PAGE_SIZE;
       document.getElementById("rail-nav-feed").classList.add("is-active");
       document.getElementById("rail-nav-mine").classList.remove("is-active");
-      loadComplaints();
+      renderFeed();
     });
     document.getElementById("rail-nav-mine").addEventListener("click", function () {
-      if (!currentUser) {
-        openAuthModal();
-        showToast("Sign in to view your submitted reports.", "info");
-        return;
-      }
       activeScope = "mine";
+      visibleCount = PAGE_SIZE;
       document.getElementById("rail-nav-mine").classList.add("is-active");
       document.getElementById("rail-nav-feed").classList.remove("is-active");
-      loadComplaints();
+      renderFeed();
     });
     document.getElementById("rail-nav-alerts").addEventListener("click", openAlertsDrawer);
-    document.getElementById("rail-account-btn").addEventListener("click", openAuthModal);
-    document.getElementById("mobile-account-btn").addEventListener("click", openAuthModal);
 
     // Mobile Bottom Tabs
     document.getElementById("mob-tab-feed").addEventListener("click", function () {
       setMobileTab("feed");
     });
-    document.getElementById("mob-tab-map").addEventListener("click", function () {
-      setMobileTab("map");
-    });
     document.getElementById("mob-tab-report").addEventListener("click", function () {
       openReportModal();
     });
     document.getElementById("mob-tab-alerts").addEventListener("click", openAlertsDrawer);
+
+    const loadMoreBtn = document.getElementById("feed-load-more-btn");
+    if (loadMoreBtn) {
+      loadMoreBtn.addEventListener("click", loadMorePosts);
+    }
+    const sentinel = document.getElementById("feed-scroll-sentinel");
+    if (sentinel && typeof IntersectionObserver !== "undefined") {
+      const io = new IntersectionObserver(function (entries) {
+        if (entries.some(function (e) { return e.isIntersecting; })) {
+          loadMorePosts();
+        }
+      }, { rootMargin: "200px" });
+      io.observe(sentinel);
+    }
 
     // Feed search, sort, status chips, hashtag clear
     document.getElementById("feed-search-input").addEventListener("input", function (ev) {
@@ -1599,14 +1709,6 @@
     document.getElementById("start-camera-btn").addEventListener("click", startCamera);
     document.getElementById("capture-photo-btn").addEventListener("click", capturePhoto);
     document.getElementById("stop-camera-btn").addEventListener("click", stopCameraStream);
-    document.getElementById("place-search-btn").addEventListener("click", function () {
-      const q = document.getElementById("place-search-input").value.trim();
-      if (q) {
-        mapAdapter.searchPlace(q, function (lat, lng, addr) {
-          setPickerCoords(lat, lng, addr);
-        });
-      }
-    });
     document.getElementById("rep-lat").addEventListener("input", updateGpsBadge);
     document.getElementById("rep-lng").addEventListener("input", updateGpsBadge);
     document.getElementById("rep-photo").addEventListener("change", function (ev) {
@@ -1657,105 +1759,6 @@
       renderAlertsDrawer();
     });
 
-    // Auth modal
-    document.getElementById("close-auth-btn").addEventListener("click", closeAuthModal);
-    document.getElementById("tab-login-btn").addEventListener("click", function () {
-      document.getElementById("tab-login-btn").classList.add("pill-active");
-      document.getElementById("tab-register-btn").classList.remove("pill-active");
-      document.getElementById("portal-login-form").hidden = false;
-      document.getElementById("citizen-register-form").hidden = true;
-    });
-    document.getElementById("tab-register-btn").addEventListener("click", function () {
-      document.getElementById("tab-register-btn").classList.add("pill-active");
-      document.getElementById("tab-login-btn").classList.remove("pill-active");
-      document.getElementById("portal-login-form").hidden = true;
-      document.getElementById("citizen-register-form").hidden = false;
-    });
-
-    document.getElementById("portal-login-form").addEventListener("submit", async function (ev) {
-      ev.preventDefault();
-      const errBox = document.getElementById("auth-error");
-      hideNotice(errBox);
-      const username = document.getElementById("portal-login-username").value.trim();
-      const password = document.getElementById("portal-login-password").value;
-      try {
-        const res = await fetch("/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: username, password: password, role: "Citizen" }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showNotice(errBox, i18n.translateError(data), "error");
-          return;
-        }
-        await refreshSession();
-        closeAuthModal();
-        showToast("Signed in as " + (currentUser.full_name || currentUser.username), "success");
-      } catch (err) {
-        showNotice(errBox, i18n.t("err_network", { reason: err.message }), "error");
-      }
-    });
-
-    document.getElementById("citizen-register-form").addEventListener("submit", async function (ev) {
-      ev.preventDefault();
-      const errBox = document.getElementById("auth-error");
-      hideNotice(errBox);
-      const payload = {
-        full_name: document.getElementById("reg-full-name").value.trim(),
-        username: document.getElementById("reg-username").value.trim(),
-        email: document.getElementById("reg-email").value.trim(),
-        password: document.getElementById("reg-password").value,
-      };
-      try {
-        const res = await fetch("/api/auth/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showNotice(errBox, i18n.translateError(data), "error");
-          return;
-        }
-        await refreshSession();
-        closeAuthModal();
-        showToast("Account created!", "success");
-      } catch (err) {
-        showNotice(errBox, i18n.t("err_network", { reason: err.message }), "error");
-      }
-    });
-
-    document.getElementById("citizen-logout-btn").addEventListener("click", async function () {
-      await fetch("/api/auth/logout", { method: "POST" });
-      currentUser = null;
-      activeScope = "all";
-      updateAuthUI();
-      updateAlertBadges();
-      closeAuthModal();
-      showToast("Signed out", "info");
-      loadComplaints();
-    });
-
-    document.getElementById("reset-password-form").addEventListener("submit", async function (ev) {
-      ev.preventDefault();
-      const statusEl = document.getElementById("profile-status");
-      const cur = document.getElementById("cur-password").value;
-      const next = document.getElementById("new-user-password").value;
-      const res = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ current_password: cur, new_password: next }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showNotice(statusEl, i18n.translateError(data), "error");
-        return;
-      }
-      showNotice(statusEl, i18n.t("password_updated_msg"), "success");
-      ev.target.reset();
-    });
-
     // Security alert modal
     document.getElementById("close-security-alert-btn").addEventListener("click", closeSecurityAlert);
     document.getElementById("ack-security-alert-btn").addEventListener("click", closeSecurityAlert);
@@ -1780,8 +1783,6 @@
     } catch (_e) {
       // Use defaults
     }
-
-    await mapAdapter.initMainMap("map", publicConfig);
 
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(

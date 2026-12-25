@@ -532,6 +532,7 @@ def api_list_complaints(
     category: str | None = None,
     severity: int | None = None,
     sort: str = "newest",
+    seed: int | None = None,
     mine: bool = False,
 ) -> JSONResponse:
     if status and status not in rules.ALLOWED_STATUSES:
@@ -546,7 +547,7 @@ def api_list_complaints(
             severity = rules.validate_severity(severity)
         except ValueError as exc:
             return error_response(str(exc), status_code=400, error_code="validation_error")
-    if sort not in ("newest", "oldest", "severity", "honk"):
+    if sort not in ("newest", "oldest", "severity", "honk", "feed"):
         return error_response("Invalid sort parameter.", status_code=400, error_code="invalid_sort")
 
     owner_id: int | None = None
@@ -560,11 +561,13 @@ def api_list_complaints(
         status=status,
         category=category,
         severity=severity,
-        sort_by=sort,
+        sort_by="newest" if sort == "feed" else sort,
         sort_by_honk=(sort == "honk"),
         created_by_user_id=owner_id,
         include_private=False,
     )
+    if sort == "feed":
+        items = rules.rank_feed_complaints(items, seed=seed)
     return ok_response(items)
 
 

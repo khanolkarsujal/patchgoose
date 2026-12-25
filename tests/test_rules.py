@@ -271,17 +271,24 @@ def test_demo_login_reject_cooldown_proximity_and_city_notice(
         samples_res = client.get("/api/complaints")
         assert samples_res.status_code == 200
         samples = samples_res.json()["data"]
-        assert len(samples) == 4
+        assert len(samples) == 38
         statuses = {s["status"] for s in samples}
         assert "Assigned" in statuses
         assert "Awaiting verification" in statuses
+        assert "Closed" in statuses
         photos = {s["before_photo"] for s in samples}
+        assert len(photos) == 38
         assert "/static/images/samples/pothole-before.jpg" in photos
         assert "/static/images/samples/garbage-before.jpg" in photos
         assert "/static/images/samples/streetlight-before.jpg" in photos
         assert "/static/images/samples/waterleak-before.jpg" in photos
-        pothole = next(s for s in samples if s["category"] == "potholes")
-        assert pothole["after_photo"] == "/static/images/samples/pothole-after.jpg"
+        pothole = next(s for s in samples if s["category"] == "potholes" and s.get("after_photo"))
+        assert str(pothole["after_photo"]).startswith("/static/images/samples/")
+
+        feed_a = client.get("/api/complaints?sort=feed&seed=101").json()["data"]
+        feed_b = client.get("/api/complaints?sort=feed&seed=202").json()["data"]
+        assert len(feed_a) == 38 and len(feed_b) == 38
+        assert [x["id"] for x in feed_a] != [x["id"] for x in feed_b]
 
         # 2. Proximity check (>200m rejected, <=200m accepted)
         far_res = client.post(

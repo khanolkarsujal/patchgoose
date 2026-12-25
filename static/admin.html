@@ -165,22 +165,22 @@
         <img class="login-split-photo" src="/static/images/role-admin.jpg" alt="Municipal Integrated Command and Control Centre operations room" />
       </div>
       <div class="login-split-body">
-        <span class="badge badge-accent" style="margin-bottom:10px;">Municipal Corporation</span>
-        <h1 class="section-title" style="margin-top:0;" data-i18n="admin_login_title">Authorized Staff Sign In</h1>
+        <span class="badge badge-accent" style="margin-bottom:10px;">Municipal Corporation · Demo</span>
+        <h1 class="section-title" style="margin-top:0;">Gov Portal — No Login Details Needed</h1>
 
         <!-- 1-Click Demo Admin Entry -->
         <div class="demo-entry-box">
           <div style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:14px;">
             <span class="material-symbols-rounded" aria-hidden="true" style="color:var(--accent-primary);">bolt</span>
-            <span>1-Click Demo Entry</span>
+            <span>Instant Demo Access</span>
           </div>
-          <p class="muted" style="margin:4px 0 0; font-size:13px;">Instant access to test the municipal workflow without typing credentials.</p>
+          <p class="muted" style="margin:4px 0 0; font-size:13px;">Hackathon Demo: instant access with no email, password, or signup required.</p>
           <div class="demo-entry-grid">
             <button id="demo-login-admin-btn" type="button" class="demo-entry-btn demo-entry-btn-primary">
               <span style="display:flex; align-items:center; gap:10px;">
                 <span class="material-symbols-rounded" aria-hidden="true">admin_panel_settings</span>
                 <span>
-                  <strong style="display:block; font-size:14px;">Enter as Municipal Admin</strong>
+                  <strong style="display:block; font-size:14px;">Sign In as Municipal Admin (No Details Needed)</strong>
                   <span class="muted" style="font-size:12px;">Assign crews, publish city notices, dismiss false reports</span>
                 </span>
               </span>
@@ -190,7 +190,7 @@
               <span style="display:flex; align-items:center; gap:10px;">
                 <span class="material-symbols-rounded" aria-hidden="true" style="color:var(--accent-primary);">engineering</span>
                 <span>
-                  <strong style="display:block; font-size:14px;">Enter as Road Crew Officer</strong>
+                  <strong style="display:block; font-size:14px;">Sign In as Field Crew Officer (No Details Needed)</strong>
                   <span class="muted" style="font-size:12px;">Post ETA updates &amp; upload repair after-photos</span>
                 </span>
               </span>
@@ -245,39 +245,23 @@
         <nav id="admin-tabs" class="municipal-nav">
           <button type="button" class="municipal-nav-btn municipal-nav-active" data-tab="queue">
             <span class="material-symbols-rounded" aria-hidden="true">inbox</span>
-            <span data-i18n="admin_tab_queue">All Complaints</span>
+            <span>Complaint Queue</span>
           </button>
-          <button type="button" class="municipal-nav-btn" data-tab="assignments" data-non-verifier="true">
-            <span class="material-symbols-rounded" aria-hidden="true">assignment_ind</span>
-            <span>Assignments</span>
-          </button>
-          <button type="button" class="municipal-nav-btn" data-tab="verification">
-            <span class="material-symbols-rounded" aria-hidden="true">verified</span>
-            <span>Verification</span>
-          </button>
-          <button type="button" class="municipal-nav-btn" data-tab="departments" data-non-verifier="true">
-            <span class="material-symbols-rounded" aria-hidden="true">domain</span>
-            <span>Departments</span>
+          <button type="button" class="municipal-nav-btn" data-tab="notice">
+            <span class="material-symbols-rounded" aria-hidden="true">campaign</span>
+            <span>City Notice</span>
           </button>
           <button type="button" class="municipal-nav-btn" data-tab="analytics">
-            <span class="material-symbols-rounded" aria-hidden="true">bar_chart</span>
-            <span data-i18n="admin_tab_analytics">Reports &amp; Analytics</span>
-          </button>
-          <button type="button" class="municipal-nav-btn" data-tab="audit" data-admin="true" hidden>
-            <span class="material-symbols-rounded" aria-hidden="true">history</span>
-            <span data-i18n="admin_tab_audit">Audit Logs</span>
-          </button>
-          <button type="button" class="municipal-nav-btn" data-tab="users" data-admin="true" hidden>
-            <span class="material-symbols-rounded" aria-hidden="true">group</span>
-            <span data-i18n="admin_tab_users">User Management</span>
-          </button>
-          <button type="button" class="municipal-nav-btn" data-tab="backups" data-super="true" hidden>
-            <span class="material-symbols-rounded" aria-hidden="true">cloud_done</span>
-            <span data-i18n="admin_tab_backups">System &amp; Backups</span>
+            <span class="material-symbols-rounded" aria-hidden="true">verified</span>
+            <span>City Wins</span>
           </button>
           <a href="/map" class="municipal-nav-btn">
             <span class="material-symbols-rounded" aria-hidden="true">map</span>
             <span data-i18n="nav_map">Live Civic Map</span>
+          </a>
+          <a href="/" class="municipal-nav-btn">
+            <span class="material-symbols-rounded" aria-hidden="true">dynamic_feed</span>
+            <span>Citizen Feed</span>
           </a>
         </nav>
       </aside>

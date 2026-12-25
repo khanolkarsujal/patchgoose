@@ -71,10 +71,10 @@
       </nav>
 
       <div class="rail-footer">
-        <button id="rail-account-btn" type="button" class="rail-account-btn">
-          <span class="material-symbols-rounded ms-18">person</span>
-          <span id="rail-account-label">Sign In / Register</span>
-        </button>
+        <div class="no-login-pill">
+          <span class="material-symbols-rounded ms-18" style="color:var(--state-success);">verified_user</span>
+          <span>No login or email needed</span>
+        </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <span class="material-symbols-rounded ms-18" style="color:var(--text-muted);">translate</span>
           <select id="lang-select" class="lang-select" aria-label="Language" style="flex:1; min-height:34px; font-size:13px;">
@@ -105,8 +105,9 @@
             <input id="feed-search-input" type="search" placeholder="Search issues, wards, or #hashtags..." aria-label="Search complaints" />
           </div>
           <select id="feed-sort-select" class="lang-select" aria-label="Sort feed" style="min-height:36px; font-size:13px;">
+            <option value="feed" selected>For You (Fresh Mix)</option>
             <option value="honk">Top Honked</option>
-            <option value="newest" selected>Newest</option>
+            <option value="newest">Newest</option>
             <option value="severity">Highest Severity</option>
           </select>
         </div>
@@ -152,23 +153,36 @@
           <div class="skeleton-shimmer skeleton-line" style="width:45%;"></div>
         </div>
       </section>
+      <div id="feed-scroll-sentinel" class="feed-load-more" hidden>
+        <button id="feed-load-more-btn" type="button" class="btn btn-sm">Show more posts</button>
+      </div>
     </main>
 
-    <!-- Right Sticky Sidebar (320px) -->
-    <aside id="right-sticky-rail" class="citizen-right-rail" aria-label="Map and city insights">
-      <!-- Sticky Mini-Map -->
-      <section class="rail-widget">
+    <!-- Right Sticky Sidebar (320px — Win-Win Insights, NO heavy map) -->
+    <aside id="right-sticky-rail" class="citizen-right-rail" aria-label="City insights">
+      <!-- City Wins (Win-Win Scoreboard) -->
+      <section class="rail-widget city-wins-widget">
         <div class="rail-widget-header">
           <h2 class="rail-widget-title">
-            <span class="material-symbols-rounded ms-18" style="color:var(--accent-primary);">location_on</span>
-            <span data-i18n="map_section_title">Live Civic Map</span>
+            <span class="material-symbols-rounded ms-18 ms-filled" style="color:var(--state-success);">verified</span>
+            <span>City Wins</span>
           </h2>
-          <a href="/map" class="btn btn-sm" style="min-height:28px; padding:4px 10px; font-size:12px;">
-            <span>Expand</span>
-            <span class="material-symbols-rounded ms-18">open_in_new</span>
-          </a>
+          <span class="badge badge-success" style="font-size:11px;">Citizen Verified</span>
         </div>
-        <div id="map" class="mini-map-box"></div>
+        <div class="city-wins-grid">
+          <div class="city-win-stat">
+            <strong id="city-wins-solved">0</strong>
+            <span>Solved</span>
+          </div>
+          <div class="city-win-stat">
+            <strong id="city-wins-working">0</strong>
+            <span>Working</span>
+          </div>
+          <div class="city-win-stat">
+            <strong id="city-wins-verify">0</strong>
+            <span>Verify Now</span>
+          </div>
+        </div>
       </section>
 
       <!-- City Helper -->
@@ -219,10 +233,10 @@
       <span class="material-symbols-rounded ms-24">dynamic_feed</span>
       <span>Feed</span>
     </button>
-    <button id="mob-tab-map" type="button" class="mobile-tab-btn" data-mob-tab="map">
+    <a href="/map" class="mobile-tab-btn" data-mob-tab="map">
       <span class="material-symbols-rounded ms-24">map</span>
       <span>Map</span>
-    </button>
+    </a>
     <button id="mob-tab-report" type="button" class="mobile-tab-btn mobile-tab-report" data-mob-tab="report">
       <span class="material-symbols-rounded ms-24 ms-filled">add_circle</span>
       <span>+Report</span>
@@ -300,17 +314,12 @@
 
         <div class="field">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-            <label for="rep-title" data-i18n="complaint_title_label">Complaint Title</label>
+            <label for="rep-description" data-i18n="description">What's wrong?</label>
             <button id="ai-write-btn" type="button" class="btn btn-sm btn-ai" style="min-height:28px; padding:4px 10px; font-size:12px;">
               <span class="material-symbols-rounded ms-18">auto_awesome</span>
               <span>AI Write</span>
             </button>
           </div>
-          <input id="rep-title" name="title" type="text" maxlength="140" data-i18n-placeholder="complaint_title_placeholder" placeholder="Short summary (e.g. Deep pothole outside Ward 12 clinic)" required />
-        </div>
-
-        <div class="field">
-          <label for="rep-description" data-i18n="description">Detailed Description</label>
           <textarea id="rep-description" name="description" rows="3" data-i18n-placeholder="description_placeholder" placeholder="Describe the issue, nearby landmark, and add #hashtags..." required></textarea>
         </div>
 
@@ -343,28 +352,15 @@
         <!-- Interactive Pin Map -->
         <div class="field">
           <label data-i18n="location">Pin Location (within 200 m of GPS)</label>
-          <div style="display:flex; gap:6px;">
-            <input id="place-search-input" type="text" style="flex:1;" data-i18n-placeholder="search_place_placeholder" placeholder="Search landmark..." />
-            <button id="place-search-btn" class="btn btn-sm" type="button">
-              <span class="material-symbols-rounded ms-18">search</span>
-            </button>
-          </div>
-          <div id="picker-map" style="height:200px; border-radius:12px; overflow:hidden; border:1px solid var(--border-default);"></div>
-          <div class="coord-row">
-            <input id="rep-lat" name="lat" type="number" step="any" placeholder="Latitude" required />
-            <input id="rep-lng" name="lng" type="number" step="any" placeholder="Longitude" required />
-          </div>
-          <input id="rep-address" name="address_text" type="text" readonly data-i18n-placeholder="address_label" placeholder="Detected address" />
+          <div id="picker-map" style="height:180px; border-radius:12px; overflow:hidden; border:1px solid var(--border-default);"></div>
+          <input id="rep-lat" name="lat" type="hidden" required />
+          <input id="rep-lng" name="lng" type="hidden" required />
+          <input id="rep-address" name="address_text" type="text" readonly data-i18n-placeholder="address_label" placeholder="Detected neighborhood address" />
         </div>
-
-        <label class="checkbox-row">
-          <input id="rep-confirm-loc" type="checkbox" checked required />
-          <span data-i18n="confirm_location_label">I confirm this pin marks the exact issue location.</span>
-        </label>
 
         <button id="submit-report-btn" class="btn btn-primary" type="submit">
           <span class="material-symbols-rounded ms-18">send</span>
-          <span data-i18n="submit">Submit Complaint</span>
+          <span data-i18n="submit">Post Issue</span>
         </button>
       </form>
     </div>
@@ -380,86 +376,6 @@
         </button>
       </div>
       <div id="detail-body"></div>
-    </div>
-  </div>
-
-  <!-- Account (Sign In / Register / Profile) Modal -->
-  <div id="auth-modal" class="modal-backdrop" hidden>
-    <div class="modal" style="max-width:440px; width:100%;" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
-      <div class="modal-header">
-        <h2 id="auth-modal-title" class="modal-title">Citizen Account</h2>
-        <button id="close-auth-btn" class="btn btn-sm" type="button" aria-label="Close">
-          <span class="material-symbols-rounded ms-18">close</span>
-        </button>
-      </div>
-
-      <div id="auth-error" class="notice notice-error" hidden></div>
-
-      <!-- Logged-out View -->
-      <div id="auth-logged-out-view">
-        <div class="auth-tabs" style="display:flex; gap:8px; margin-bottom:14px;">
-          <button type="button" id="tab-login-btn" class="btn btn-sm pill-active" data-i18n="auth_tab_login">Sign In</button>
-          <button type="button" id="tab-register-btn" class="btn btn-sm" data-i18n="auth_tab_register">Citizen Register</button>
-        </div>
-
-        <form id="portal-login-form" class="form-stack">
-          <div class="field">
-            <label for="portal-login-username" data-i18n="username">Username</label>
-            <input id="portal-login-username" type="text" autocomplete="username" required />
-          </div>
-          <div class="field">
-            <label for="portal-login-password" data-i18n="password">Password</label>
-            <input id="portal-login-password" type="password" autocomplete="current-password" required />
-          </div>
-          <button type="submit" class="btn btn-primary" data-i18n="sign_in">Sign In</button>
-        </form>
-
-        <form id="citizen-register-form" class="form-stack" hidden>
-          <div class="field">
-            <label for="reg-full-name" data-i18n="full_name">Full Name</label>
-            <input id="reg-full-name" type="text" maxlength="100" />
-          </div>
-          <div class="field">
-            <label for="reg-username" data-i18n="username">Username</label>
-            <input id="reg-username" type="text" minlength="3" maxlength="64" required />
-          </div>
-          <div class="field">
-            <label for="reg-email" data-i18n="email">Email (optional)</label>
-            <input id="reg-email" type="email" maxlength="120" />
-          </div>
-          <div class="field">
-            <label for="reg-password" data-i18n="password">Password</label>
-            <input id="reg-password" type="password" minlength="8" required />
-          </div>
-          <button type="submit" class="btn btn-primary" data-i18n="register_btn">Create Citizen Account</button>
-        </form>
-      </div>
-
-      <!-- Logged-in View -->
-      <div id="auth-logged-in-view" hidden>
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
-          <div>
-            <strong id="citizen-welcome" style="font-size:16px;"></strong>
-            <span id="citizen-role-badge" class="badge badge-accent">Citizen</span>
-          </div>
-          <button id="citizen-logout-btn" type="button" class="btn btn-sm" data-i18n="sign_out">Logout</button>
-        </div>
-
-        <div id="profile-status" class="notice" hidden></div>
-
-        <form id="reset-password-form" class="form-stack" style="border-top:1px solid var(--border-default); padding-top:14px;">
-          <strong style="font-size:14px;" data-i18n="profile_title">Change Password</strong>
-          <div class="field">
-            <label for="cur-password" data-i18n="current_password">Current Password</label>
-            <input id="cur-password" type="password" required />
-          </div>
-          <div class="field">
-            <label for="new-user-password" data-i18n="new_password">New Password (min 8 chars)</label>
-            <input id="new-user-password" type="password" minlength="8" required />
-          </div>
-          <button type="submit" class="btn btn-primary btn-sm" data-i18n="update_password_btn">Update Password</button>
-        </form>
-      </div>
     </div>
   </div>
 

@@ -1641,82 +1641,136 @@ def seed_default_departments(db_path: str | None = None) -> None:
 def seed_sample_data(db_path: str | None = None) -> None:
     seed_default_departments(db_path=db_path)
     with get_conn(db_path) as conn:
-        count_row = conn.execute("SELECT COUNT(*) AS cnt FROM complaints").fetchone()
-        if count_row and int(count_row["cnt"]) > 0:
+        sample_rows = conn.execute(
+            "SELECT id, before_photo FROM complaints WHERE is_sample = 1"
+        ).fetchall()
+        existing_sample_count = len(sample_rows)
+        unique_photos = {r["before_photo"] for r in sample_rows if r["before_photo"]}
+        # Refresh sample posts if old seed repeated photos or had fewer than 38 samples
+        if existing_sample_count >= 38 and len(unique_photos) >= 34:
             return
+        if existing_sample_count > 0:
+            conn.execute("DELETE FROM complaints WHERE is_sample = 1")
 
     now = datetime.now(timezone.utc)
-    samples = [
-        {
-            "title": "Deep pothole near Shivajinagar bus stop",
-            "category": "potholes",
-            "severity": 4,
-            "description": "Large water-filled pothole near the main bus stop slowing morning traffic and splashing commuters. #PotholeAlert #Shivajinagar #RoadSafety",
-            "lat": 18.5204,
-            "lng": 73.8567,
-            "before_photo": "/static/images/samples/pothole-before.jpg",
-            "created_at": (now - timedelta(days=3)).isoformat(),
-        },
-        {
-            "title": "Overflowing garbage bin at Laxmi Road market",
-            "category": "garbage",
-            "severity": 3,
-            "description": "Municipal waste bin overflowing onto the footpath beside the vegetable market, causing foul smell. #SwachhBharat #GarbageOverflow #LaxmiRoad",
-            "lat": 18.5221,
-            "lng": 73.8589,
-            "before_photo": "/static/images/samples/garbage-before.jpg",
-            "created_at": (now - timedelta(days=2)).isoformat(),
-        },
-        {
-            "title": "Dark pedestrian crossing on FC Road",
-            "category": "broken_streetlights",
-            "severity": 5,
-            "description": "Two consecutive LED streetlights out near the pedestrian crossing, creating a blind spot at night. #StreetlightOut #NightSafety #FCRoad",
-            "lat": 18.5189,
-            "lng": 73.8542,
-            "before_photo": "/static/images/samples/streetlight-before.jpg",
-            "created_at": (now - timedelta(days=5)).isoformat(),
-        },
-        {
-            "title": "Burst water pipeline near Kothrud depot",
-            "category": "water_leaks",
-            "severity": 4,
-            "description": "Continuous clean water leakage from underground supply line flooding the service lane. #WaterLeak #SaveWater #Kothrud",
-            "lat": 18.5162,
-            "lng": 73.8518,
-            "before_photo": "/static/images/samples/waterleak-before.jpg",
-            "created_at": (now - timedelta(days=1)).isoformat(),
-        },
+    wards = [
+        ("Shivajinagar", 18.5308, 73.8475),
+        ("Laxmi Road", 18.5158, 73.8562),
+        ("FC Road", 18.5226, 73.8415),
+        ("Kothrud", 18.5074, 73.8077),
+        ("Koregaon Park", 18.5362, 73.8939),
+        ("Baner", 18.5590, 73.7868),
+        ("Viman Nagar", 18.5679, 73.9143),
+        ("Camp MG Road", 18.5196, 73.8787),
+        ("Deccan Gymkhana", 18.5167, 73.8412),
+        ("Aundh", 18.5580, 73.8075),
+        ("Hadapsar", 18.5089, 73.9259),
+        ("Swargate", 18.5018, 73.8636),
     ]
 
-    for s in samples:
+    # 38 unique, photo-matched civic complaints (zero repeated before_photo across all 38 posts)
+    unique_posts: list[tuple[str, int, str, str, str, str, str, str]] = [
+        # Potholes (9 unique photos)
+        ("potholes", 4, "Deep pothole near {ward} bus stop", "Large water-filled pothole right at the {ward} bus bay causing two-wheelers to swerve suddenly. #PotholeAlert #RoadSafety #{tag}", "/static/images/samples/pothole-before.jpg", "Roads & Infrastructure Crew", "Hot-mix asphalt crew dispatched; patching today.", "/static/images/samples/pothole-after.jpg"),
+        ("potholes", 5, "Cracked asphalt crater on {ward} main road", "Broken tar surface has opened into a sharp-edged crater across the left lane in {ward}. #FixOurRoads #CommuteSafe #{tag}", "/static/images/samples/potholes-1.jpg", "Roads & Infrastructure Crew", "Cold-mix filler applied; awaiting citizen check.", "/static/images/samples/after-1.jpg"),
+        ("potholes", 4, "Sunken road patch near {ward} signal", "Heavy buses have sunk the road edge at {ward} junction, leaving deep wheel ruts. #Pothole #TrafficHazard #{tag}", "/static/images/samples/potholes-2.jpg", "Roads & Infrastructure Crew", "Milling and resurfacing scheduled tonight.", "/static/images/samples/after-3.jpg"),
+        ("potholes", 3, "Multiple potholes outside {ward} market", "Cluster of rainwater-filled potholes slowing evening traffic near {ward} market gate. #RoadRepair #CivicCare #{tag}", "/static/images/samples/potholes-3.jpg", "Roads & Infrastructure Crew", "Team inspecting drainage and base layer.", "/static/images/samples/after-4.jpg"),
+        ("potholes", 5, "Wide asphalt break at {ward} turning", "Wide chunk of road tar peeled away at the {ward} turn, exposing gravel underneath. #RoadSafety #PotholeWatch #{tag}", "/static/images/samples/potholes-4.jpg", "Roads & Infrastructure Crew", "Resurfaced with bitumen layer; verify on-site.", "/static/images/samples/pothole-after.jpg"),
+        ("potholes", 4, "Deep lane cavity near {ward} school", "Deep cavity in the middle of the {ward} school approach road; risky for school vans. #SchoolZone #RoadRepair #{tag}", "/static/images/samples/potholes-5.jpg", "Roads & Infrastructure Crew", "Gravel compacted and tar sealed.", "/static/images/samples/after-1.jpg"),
+        ("potholes", 3, "Eroded shoulder & pothole in {ward}", "Road shoulder eroded after recent rains in {ward}, forcing cyclists into traffic. #WalkSafe #CycleSafe #{tag}", "/static/images/samples/potholes-6.jpg", "Roads & Infrastructure Crew", "Shoulder repair crew assigned.", "/static/images/samples/after-3.jpg"),
+        ("potholes", 4, "Broken concrete joint on {ward} flyover ramp", "Concrete expansion joint cracked open on the {ward} ramp, rattling passing vehicles. #Infrastructure #FixRoads #{tag}", "/static/images/samples/potholes-7.jpg", "Roads & Infrastructure Crew", "Polymer concrete patch applied.", "/static/images/samples/after-4.jpg"),
+        ("potholes", 5, "Severe road depression in {ward} lane", "Deep depression holding stagnant rainwater across {ward} lane 2. #PotholeAlert #MonsoonRoads #{tag}", "/static/images/samples/potholes-8.jpg", "Roads & Infrastructure Crew", "Water pumped out and resurfaced.", "/static/images/samples/pothole-after.jpg"),
+
+        # Garbage (9 unique photos)
+        ("garbage", 4, "Overflowing waste bin at {ward} market", "Municipal bin overflowing onto the footpath beside {ward} market, attracting stray dogs. #SwachhBharat #CleanCity #{tag}", "/static/images/samples/garbage-before.jpg", "Solid Waste Team", "Compactor truck cleared bin; verify cleanliness.", "/static/images/samples/after-4.jpg"),
+        ("garbage", 3, "Scattered street litter near {ward} park", "Plastic wrappers and food cartons strewn along the {ward} park boundary wall. #ZeroWaste #KeepClean #{tag}", "/static/images/samples/garbage-1.jpg", "Solid Waste Team", "Morning sweep crew assigned.", "/static/images/samples/after-4.jpg"),
+        ("garbage", 3, "Dumped bottles & trash on {ward} trail", "Discarded plastic bottles and bags dumped beside the {ward} walking path. #CleanNeighborhood #CivicDuty #{tag}", "/static/images/samples/garbage-2.jpg", "Solid Waste Team", "Trail cleanup team dispatched.", "/static/images/samples/after-4.jpg"),
+        ("garbage", 4, "Uncollected rotting waste in {ward} alley", "Deteriorating household waste bags left uncollected for 3 days in {ward}. #Sanitation #HealthHazard #{tag}", "/static/images/samples/garbage-3.jpg", "Solid Waste Team", "Door-to-door van rerouted for pickup.", "/static/images/samples/after-4.jpg"),
+        ("garbage", 3, "Trash left at {ward} bus shelter", "Abandoned food bowls and plastic bottles piling up behind the {ward} bus stop bench. #CleanStops #SwachhPune #{tag}", "/static/images/samples/garbage-4.jpg", "Solid Waste Team", "Sanitation crew scheduled at 2 PM.", "/static/images/samples/after-4.jpg"),
+        ("garbage", 4, "Illegal dumping along {ward} side track", "Mixed household waste and packaging dumped along the {ward} service corridor. #StopDumping #CleanCity #{tag}", "/static/images/samples/garbage-5.jpg", "Solid Waste Team", "Tipper truck assigned for clearance.", "/static/images/samples/after-4.jpg"),
+        ("garbage", 3, "Roadside litter buildup in {ward} sector", "Dry leaves and plastic waste clogging the curb gutter along {ward} avenue. #CleanStreets #{tag}", "/static/images/samples/garbage-6.jpg", "Solid Waste Team", "Sweeper crew cleared curb.", "/static/images/samples/after-4.jpg"),
+        ("garbage", 4, "Dumped black garbage sacks in {ward}", "Torn black garbage sacks leaking waste onto the {ward} corner pavement. #WastePickup #CleanUp #{tag}", "/static/images/samples/garbage-7.jpg", "Solid Waste Team", "Sanitation van dispatched.", "/static/images/samples/after-4.jpg"),
+        ("garbage", 4, "Abandoned broken furniture on {ward} curb", "Broken wooden desk and debris dumped on the {ward} footpath blocking pedestrians. #BulkyWaste #WalkSafe #{tag}", "/static/images/samples/garbage-8.jpg", "Solid Waste Team", "Bulky waste truck scheduled.", "/static/images/samples/after-4.jpg"),
+
+        # Broken Streetlights (7 unique photos)
+        ("broken_streetlights", 5, "Dark pedestrian crossing in {ward}", "Two consecutive streetlights out near {ward} crossing, leaving pedestrians in pitch darkness. #StreetlightOut #NightSafety #{tag}", "/static/images/samples/streetlight-before.jpg", "Street Lighting Team", "Electrician van carrying replacement LED drivers.", "/static/images/samples/after-3.jpg"),
+        ("broken_streetlights", 4, "Flickering street lamp on {ward} avenue", "Dim incandescent lamp flickering nonstop near {ward} residential gate. #Streetlight #NightWatch #{tag}", "/static/images/samples/broken_streetlights-1.jpg", "Street Lighting Team", "Ballast replacement scheduled tonight.", "/static/images/samples/after-3.jpg"),
+        ("broken_streetlights", 4, "Low-output sodium lamp at {ward} bend", "Old sodium vapor lamp barely lighting the sharp {ward} curve after sunset. #LEDUpgrade #SafeStreets #{tag}", "/static/images/samples/broken_streetlights-2.jpg", "Street Lighting Team", "Upgraded to 90W LED fixture.", "/static/images/samples/after-3.jpg"),
+        ("broken_streetlights", 5, "Unlit pole near {ward} corner shop", "Corner pole lamp fails to stay lit after 8 PM, making the {ward} lane unsafe. #StreetlightFix #{tag}", "/static/images/samples/broken_streetlights-3.jpg", "Street Lighting Team", "Relay timer inspected by crew.", "/static/images/samples/after-3.jpg"),
+        ("broken_streetlights", 4, "Dim mercury lamp at {ward} intersection", "Failing mercury vapor street light casting dark shadows across {ward} junction. #NightSafety #PublicLight #{tag}", "/static/images/samples/broken_streetlights-4.jpg", "Street Lighting Team", "Pole wiring replaced.", "/static/images/samples/after-3.jpg"),
+        ("broken_streetlights", 3, "Delayed ignition on {ward} pole light", "Streetlight takes hours to warm up and flickers out near {ward} park. #StreetLighting #{tag}", "/static/images/samples/broken_streetlights-5.jpg", "Street Lighting Team", "Faulty starter replaced.", "/static/images/samples/after-3.jpg"),
+        ("broken_streetlights", 4, "Dead feeder line on {ward} lane", "Entire row of 3 poles goes dark past midnight on {ward} side street. #PowerFix #SafeWalk #{tag}", "/static/images/samples/broken_streetlights-6.jpg", "Street Lighting Team", "Feeder fuse restored; verify tonight.", "/static/images/samples/after-3.jpg"),
+
+        # Water Leaks (7 unique photos)
+        ("water_leaks", 4, "Burst water pipeline on {ward} lane", "Clean drinking water gushing from an underground supply joint in {ward}. #WaterLeak #SaveWater #{tag}", "/static/images/samples/waterleak-before.jpg", "Water Supply Unit", "Valve crew isolating main for clamp repair.", "/static/images/samples/after-1.jpg"),
+        ("water_leaks", 5, "Gushing water main break in {ward}", "High-pressure water main burst flooding the {ward} carriageway and wasting thousands of liters. #WaterMain #UrgentFix #{tag}", "/static/images/samples/water_leaks-1.jpg", "Water Supply Unit", "Emergency repair team on-site.", "/static/images/samples/after-1.jpg"),
+        ("water_leaks", 4, "Roadside pipe seepage near {ward} chowk", "Steady water seepage eroding the tarmac beside {ward} chowk. #SaveWater #PipeLeak #{tag}", "/static/images/samples/water_leaks-2.jpg", "Water Supply Unit", "Joint gasket replaced; tarmac drying.", "/static/images/samples/after-1.jpg"),
+        ("water_leaks", 5, "Submerged lane from {ward} pipe burst", "Broken distribution pipe has flooded the entire {ward} service road. #WaterCrisis #FixNow #{tag}", "/static/images/samples/water_leaks-3.jpg", "Water Supply Unit", "Main shut off; pipe section welded.", "/static/images/samples/after-1.jpg"),
+        ("water_leaks", 4, "Leaking valve chamber in {ward}", "Water bubbling out of a roadside valve pit near {ward} apartments. #WaterLeak #CivicFix #{tag}", "/static/images/samples/water_leaks-4.jpg", "Water Supply Unit", "Valve packing tightened.", "/static/images/samples/after-1.jpg"),
+        ("water_leaks", 4, "Underground supply leak at {ward} cross", "Continuous clean water stream running down the {ward} slope from a cracked joint. #StopWaterWaste #{tag}", "/static/images/samples/water_leaks-5.jpg", "Water Supply Unit", "Crew excavating joint.", "/static/images/samples/after-1.jpg"),
+        ("water_leaks", 5, "Broken hydrant / riser pipe in {ward}", "Damaged roadside riser pipe spraying water onto {ward} footpath. #WaterSupply #FixLeak #{tag}", "/static/images/samples/water_leaks-6.jpg", "Water Supply Unit", "Riser cap replaced; verify dry.", "/static/images/samples/after-1.jpg"),
+
+        # Drainage & Other (6 unique photos)
+        ("drainage", 4, "Clogged roadside storm grate in {ward}", "Plastic and silt completely blocking the {ward} storm drain inlet before rains. #Drainage #MonsoonReady #{tag}", "/static/images/samples/drainage-1.jpg", "Water & Drainage Squad", "Desilting crew cleared grate.", "/static/images/samples/after-3.jpg"),
+        ("drainage", 4, "Exposed stormwater trench near {ward}", "Open drainage pipe trench left uncovered along {ward} edge; needs proper backfilling. #SafetyFirst #Drainage #{tag}", "/static/images/samples/drainage-2.jpg", "Water & Drainage Squad", "Barricades placed; backfilling today.", "/static/images/samples/after-3.jpg"),
+        ("drainage", 5, "Waterlogged underpass at {ward}", "Blocked drain causing deep standing water across {ward} underpass lane. #Waterlogging #DrainFix #{tag}", "/static/images/samples/drainage-3.jpg", "Water & Drainage Squad", "Suction tanker deployed.", "/static/images/samples/after-3.jpg"),
+        ("drainage", 5, "Deep flood puddle stalling cars in {ward}", "Poor drainage turned {ward} dip into a deep pool where vehicles stall. #FloodedStreet #MonsoonAlert #{tag}", "/static/images/samples/drainage-4.jpg", "Water & Drainage Squad", "Culvert cleared; water receded.", "/static/images/samples/after-3.jpg"),
+        ("drainage", 4, "Overflowing stormwater channel in {ward}", "Blocked roadside culvert overflowing onto {ward} pedestrian crossing. #StormDrain #CivicCare #{tag}", "/static/images/samples/drainage-5.jpg", "Water & Drainage Squad", "Jetting machine scheduled.", "/static/images/samples/after-3.jpg"),
+        ("other", 3, "Faded 'Go Slow' traffic sign in {ward}", "Damaged and leaning 'Go Slow' warning sign near {ward} school zone needs re-fixing. #TrafficSafety #RoadSigns #{tag}", "/static/images/samples/other-1.jpg", "General Civic Works", "New reflective sign post installed.", "/static/images/samples/after-3.jpg"),
+    ]
+
+    for idx, (cat, sev, title_tpl, desc_tpl, b_photo, crew, gov_note, a_photo) in enumerate(unique_posts):
+        ward_name, base_lat, base_lng = wards[idx % len(wards)]
+        tag = ward_name.replace(" ", "")
+        lat = round(base_lat + ((idx % 5) - 2) * 0.0014, 6)
+        lng = round(base_lng + (((idx // 3) % 5) - 2) * 0.0015, 6)
+        hours_ago = (idx * 4) + 1
+
+        mod = idx % 10
+        if mod in (0, 3, 6, 8):
+            target_status = "Open"
+        elif mod in (1, 4, 7):
+            target_status = "Assigned"
+        elif mod in (2, 9):
+            target_status = "Awaiting verification"
+        else:
+            target_status = "Closed"
+
         created = create_complaint(
-            title=s["title"],
-            category=s["category"],
-            severity=s["severity"],
-            description=s["description"],
-            lat=s["lat"],
-            lng=s["lng"],
-            before_photo=s["before_photo"],
+            title=title_tpl.format(ward=ward_name),
+            category=cat,
+            severity=sev,
+            description=desc_tpl.format(ward=ward_name, tag=tag),
+            lat=lat,
+            lng=lng,
+            address_text=f"{ward_name}, Pune",
+            before_photo=b_photo,
             is_sample=True,
-            created_at=s["created_at"],
+            created_at=(now - timedelta(hours=hours_ago)).isoformat(),
             db_path=db_path,
         )
-        if s["category"] == "broken_streetlights":
+        cid = int(created["id"])
+        supporters_count = (idx * 3) % 9
+        for sup_idx in range(supporters_count):
+            add_supporter(cid, f"sample-citizen-{idx}-{sup_idx}", db_path=db_path)
+
+        if target_status == "Assigned":
             assign_complaint(
-                created["id"],
-                assignee="Street Lighting Team",
-                progress_note="Electrician team dispatched with replacement LED drivers.",
-                gov_note="Crew scheduled for tonight 8 PM.",
+                cid,
+                assignee=crew,
+                progress_note=gov_note,
+                gov_note=gov_note,
                 after_photo=None,
                 db_path=db_path,
             )
-        elif s["category"] == "potholes":
+        elif target_status in ("Awaiting verification", "Closed"):
             assign_complaint(
-                created["id"],
-                assignee="Roads & Infrastructure Crew",
-                progress_note="Asphalt patching completed, awaiting citizen verification.",
-                gov_note="Resurfaced with hot-mix asphalt; please verify on-site.",
-                after_photo="/static/images/samples/pothole-after.jpg",
+                cid,
+                assignee=crew,
+                progress_note=gov_note,
+                gov_note=gov_note,
+                after_photo=a_photo,
                 db_path=db_path,
             )
+            if target_status == "Closed":
+                record_verification(cid, verdict="fixed", distance_m=18.5, db_path=db_path)
