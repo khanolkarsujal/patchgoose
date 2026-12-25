@@ -564,6 +564,9 @@
 
       const leftActions = document.createElement("div");
       leftActions.className = "feed-actions-left";
+      leftActions.style.flexWrap = "wrap";
+      leftActions.style.minWidth = "0";
+      leftActions.style.maxWidth = "100%";
 
       const honkBtn = document.createElement("button");
       honkBtn.type = "button";
@@ -581,7 +584,6 @@
         waPicker.style.maxWidth = "100%";
         const sel = waPicker.querySelector("select");
         if (sel) sel.style.maxWidth = "100%";
-        rightBtns.appendChild(waPicker);
       }
 
       const waBtn = document.createElement("button");
@@ -593,7 +595,10 @@
       waBtn.appendChild(waSpan);
       waBtn.addEventListener("click", function () {
         if (typeof window.openWhatsAppForward === "function") {
-          window.openWhatsAppForward(c, i18n.getLanguage());
+          const wardEntry = waPicker ? waPicker.getSelectedWard() : null;
+          const phone = wardEntry && wardEntry.phone ? String(wardEntry.phone).replace(/\D/g, "") : "";
+          const lang = typeof i18n.getLanguage === "function" ? i18n.getLanguage() : (typeof i18n.getLang === "function" ? i18n.getLang() : "en");
+          window.openWhatsAppForward(c, lang === "hi" || lang === "mr" ? lang : "en", phone, wardEntry);
         }
       });
 
@@ -609,6 +614,7 @@
       });
 
       leftActions.appendChild(honkBtn);
+      if (waPicker) leftActions.appendChild(waPicker);
       leftActions.appendChild(waBtn);
       leftActions.appendChild(copyBtn);
 
