@@ -1384,15 +1384,19 @@
         weight: 2,
       });
 
-      const categories = Array.from(new Set(cluster.map(function (c) { return i18n.categoryLabel(c.category); }))).join(", ");
       const makePopup = function () {
         const popup = document.createElement("div");
         const title = document.createElement("strong");
-        title.textContent = cluster.length + " nearby reports";
-        const cats = document.createElement("div");
-        cats.textContent = categories;
+        title.textContent = cluster.length + " complaints";
+        const list = document.createElement("ul");
+        list.className = "hotspot-popup-list";
+        cluster.forEach(function (c) {
+          const item = document.createElement("li");
+          item.textContent = "#" + (c.id ?? "-") + " · " + i18n.categoryLabel(c.category);
+          list.appendChild(item);
+        });
         popup.appendChild(title);
-        popup.appendChild(cats);
+        popup.appendChild(list);
         return popup;
       };
 
