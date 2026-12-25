@@ -79,13 +79,23 @@ class Settings:
     default_lng: float
 
 
+def _default_db_path() -> str:
+    explicit = (os.environ.get("PATCHGOOSE_DB") or os.environ.get("DB_PATH") or "").strip()
+    if explicit:
+        return explicit
+    vol = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
+    if vol:
+        return str(Path(vol) / "patchgoose.db")
+    return str(BASE_DIR / "patchgoose.db")
+
+
 def get_settings() -> Settings:
     app_env = os.environ.get("APP_ENV", "development").strip().lower()
     is_prod = app_env == "production"
     session_secret = os.environ.get("SESSION_SECRET", "").strip() or _EPHEMERAL_SESSION_SECRET
     return Settings(
         app_env=app_env,
-        db_path=os.environ.get("PATCHGOOSE_DB", str(BASE_DIR / "patchgoose.db")).strip(),
+        db_path=_default_db_path(),
         session_secret=session_secret,
         session_ttl_minutes=_env_int("SESSION_TTL_MINUTES", 480),
         cookie_name="patchgoose_session",

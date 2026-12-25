@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -22,12 +23,16 @@ import security
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
-UPLOADS_DIR = BASE_DIR / "uploads"
-BACKUPS_DIR = BASE_DIR / "backups"
+_RAILWAY_VOL = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
+UPLOADS_DIR = Path(
+    os.environ.get("UPLOAD_DIR", "").strip()
+    or (Path(_RAILWAY_VOL) / "uploads" if _RAILWAY_VOL else BASE_DIR / "uploads")
+)
+BACKUPS_DIR = Path(_RAILWAY_VOL) / "backups" if _RAILWAY_VOL else BASE_DIR / "backups"
 
 STATIC_DIR.mkdir(exist_ok=True)
-UPLOADS_DIR.mkdir(exist_ok=True)
-BACKUPS_DIR.mkdir(exist_ok=True)
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def ok_response(data: Any, status_code: int = 200) -> JSONResponse:
