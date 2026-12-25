@@ -8,6 +8,7 @@
 - `role-super-admin.jpg`: File:Smart Post Vizag.jpg (https://commons.wikimedia.org/wiki/File:Smart_Post_Vizag.jpg) — License: CC BY-SA 3.0
 - `role-departments.jpg`: File:Suryapet Municipality Tractor.jpg (https://commons.wikimedia.org/wiki/File:Suryapet_Municipality_Tractor.jpg) — License: CC BY-SA 3.0
 - `cat-potholes.jpg`: File:Potholes in Bengaluru road.jpg (https://commons.wikimedia.org/wiki/File:Potholes_in_Bengaluru_road.jpg) — License: CC0
+- `cat-potholes-after.jpg`: File:Hot-mix asphalt concrete manual repair 09.jpg (https://commons.wikimedia.org/wiki/File:Hot-mix_asphalt_concrete_manual_repair_09.jpg) — License: CC BY-SA 4.0
 - `cat-garbage.jpg`: File:Jangammet Garbage Issue.jpg (https://commons.wikimedia.org/wiki/File:Jangammet_Garbage_Issue.jpg) — License: CC0
 - `cat-water_leaks.jpg`: File:Water pipe repair, Ursynow.jpg (https://commons.wikimedia.org/wiki/File:Water_pipe_repair,_Ursynow.jpg) — License: CC BY-SA 4.0
 - `cat-broken_streetlights.jpg`: File:Street light off.jpg (https://commons.wikimedia.org/wiki/File:Street_light_off.jpg) — License: CC BY-SA 4.0

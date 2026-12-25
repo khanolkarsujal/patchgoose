@@ -226,22 +226,50 @@
       header.appendChild(badges);
 
       const honk = document.createElement("span");
-      honk.className = "mono";
+      honk.className = "mono card-honk";
       honk.textContent = i18n.t("honk_level") + " " + c.honk_level;
       header.appendChild(honk);
       card.appendChild(header);
 
-      const mediaWrap = document.createElement("div");
-      mediaWrap.className = "complaint-card-media";
-      mediaWrap.addEventListener("click", function () {
-        openDetail(c.id);
-      });
-      const cardImg = document.createElement("img");
-      cardImg.src = complaintImageSrc(c);
-      cardImg.alt = i18n.categoryLabel(c.category) + (c.title ? " — " + c.title : "");
-      cardImg.loading = "lazy";
-      mediaWrap.appendChild(cardImg);
-      card.appendChild(mediaWrap);
+      if (c.before_photo && c.after_photo) {
+        const baWrap = document.createElement("div");
+        baWrap.className = "card-before-after";
+        baWrap.addEventListener("click", function () {
+          openDetail(c.id);
+        });
+
+        [
+          [c.before_photo, i18n.t("before_photo"), "card-ba-tag"],
+          [c.after_photo, i18n.t("after_photo"), "card-ba-tag card-ba-tag-after"],
+        ].forEach(function (pair) {
+          const pane = document.createElement("div");
+          pane.className = "card-ba-pane";
+          const img = document.createElement("img");
+          img.src = pair[0];
+          img.alt = pair[1] + " #" + c.id;
+          img.loading = "lazy";
+          const tag = document.createElement("span");
+          tag.className = pair[2];
+          tag.textContent = pair[1];
+          pane.appendChild(img);
+          pane.appendChild(tag);
+          baWrap.appendChild(pane);
+        });
+
+        card.appendChild(baWrap);
+      } else {
+        const mediaWrap = document.createElement("div");
+        mediaWrap.className = "complaint-card-media";
+        mediaWrap.addEventListener("click", function () {
+          openDetail(c.id);
+        });
+        const cardImg = document.createElement("img");
+        cardImg.src = complaintImageSrc(c);
+        cardImg.alt = i18n.categoryLabel(c.category) + (c.title ? " — " + c.title : "");
+        cardImg.loading = "lazy";
+        mediaWrap.appendChild(cardImg);
+        card.appendChild(mediaWrap);
+      }
 
       if (c.title) {
         const titleEl = document.createElement("strong");
